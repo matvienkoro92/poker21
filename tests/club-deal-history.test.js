@@ -26,16 +26,26 @@ test('old commission and later transfer and reset appear before reversal',async(
 });
 
 test('today report separates matching amounts by time and links to their IDs',async()=>{
-  const path=require.resolve('../lib/club-team'),load=createRequire(path),module={exports:{}},now=Date.UTC(2026,10,27,12);
+  const path=require.resolve('../lib/club-team'),load=createRequire(path),module={exports:{}};
+  let now=Date.UTC(2026,10,29,2,48);
+  const boundary=Date.UTC(2026,10,29,3);
+  const credits=[{id:'abc',confirmedAt:now-60000,clubId:'321',amountCents:300000}];
   const regular={id:'xyz',confirmedAt:new Date(now).toISOString(),amountCents:300000,currency:'rub',status:'confirmed',payer:{name:'B'},owner:{name:'A'}};
   const {Date:NativeDate}=globalThis;
   class Clock extends NativeDate{static now(){return now}}
   vm.runInNewContext(fs.readFileSync(path,'utf8'),{module,Date:Clock,process:{env:{POKER21_WITHDRAWALS_SYNC_KEY:'test'}},AbortSignal,
-    fetch:async()=>({ok:true,json:async()=>({credits:[{id:'abc',confirmedAt:now-60000,clubId:'321',amountCents:300000}]})}),
+    fetch:async()=>({ok:true,json:async()=>({credits})}),
     require:id=>id==='./redis'?{pipeline:async cmds=>cmds.map(([op])=>({result:op==='LLEN'?1:op==='LRANGE'?['xyz']:[JSON.stringify(regular)]}))}:load(id)});
   assert.equal((await module.exports.todayDeals('1')).length,0);
   const [message]=await module.exports.todayDeals('388008256');
-  assert.match(message.text,/14:59.*321/);assert.match(message.text,/15:00.*B → A/);
+  assert.match(message.text,/28\.11\.2026 · 06:00–06:00 МСК/);
+  assert.match(message.text,/05:47.*321/);assert.match(message.text,/05:48.*B → A/);
   assert.match(message.text,/Итого: 6\s000,00 ₽/);
   assert.deepEqual(Array.from(message.reply_markup.inline_keyboard,row=>new URL(row[0].url).searchParams.get('startapp')),['deal_w_owner-abc','deal_history-xyz']);
+  now=boundary;
+  credits.push({id:'next',confirmedAt:boundary,clubId:'456',amountCents:100000});
+  const [next]=await module.exports.todayDeals('388008256');
+  assert.match(next.text,/29\.11\.2026 · 06:00–06:00 МСК/);
+  assert.match(next.text,/06:00.*456/);
+  assert.doesNotMatch(next.text,/05:47|05:48/);
 });
