@@ -18,7 +18,7 @@ test('count changes on publish, claim, cancellation and confirmation by viewer',
 });
 test('multiple changes in one request refresh all tracked menus once',async()=>{
   let scans=0; const sent=[];
-  const ctx={module:{exports:{}},console,require:name=>name==='node:async_hooks'?require(name):{
+  const ctx={module:{exports:{}},console,require:name=>name==='node:async_hooks'?require(name):name==='./club-ledger-account'?require('../lib/club-ledger-account'):{
     isConfigured:()=>true,pipeline:async commands=>{
       const c=commands[0];
       if(c[0]==='LRANGE')return [{result:['1']}];
@@ -49,7 +49,7 @@ function registryHarness() {
     }
     throw Error(`Unexpected ${cmd}`);
   });
-  const ctx={module:{exports:{}},console,require:name=>name==='node:async_hooks'?require(name):{isConfigured:()=>true,pipeline}};
+  const ctx={module:{exports:{}},console,require:name=>name==='node:async_hooks'?require(name):name==='./club-ledger-account'?require('../lib/club-ledger-account'):{isConfigured:()=>true,pipeline}};
   vm.createContext(ctx);vm.runInContext(fs.readFileSync(require.resolve('../lib/pulse-balance-menu'),'utf8'),ctx);
   const telegram=async(method,body)=>{sent.push({method,body});return {ok:true};};
   return {api:ctx.module.exports,store,sent,telegram};

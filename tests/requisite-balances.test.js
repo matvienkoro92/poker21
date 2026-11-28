@@ -7,6 +7,7 @@ const source = fs.readFileSync(require.resolve('../lib/api-handlers/telegram-rep
 test('merge submits signed balances and both histories in one atomic idempotent operation', async () => {
   let changed = 0;
   const context = vm.createContext({
+    paymentMergeHistoryKey: id => 'poker21:telegram-report:payment-merge-history:'+id,
     scanRedisKeys: async () => ['poker21:telegram-report:payment-balance:club'],
     chatBalanceKey: id => `main:${id}`, chatBalanceHistoryKey: id => `history:${id}`,
     UNRECORDED_BALANCE_OPERATIONS_KEY: 'unrecorded',
@@ -46,6 +47,7 @@ test('requisite limit command defaults to rubles and accepts zero, not negative 
 test('credit check fails closed and uses atomic check plus creation with all active reservations', async () => {
   let result = null;
   const context = vm.createContext({
+    ...require('../lib/club-ledger-account'),
     require:id=>id==='../published-offer'?{...require('../lib/published-offer'),dispatch:async()=>{}}:require('../lib/financial-outbox'),
     clubCredit:require('../lib/club-credit'), PAYMENT_DETAILS_INDEX_KEY: 'details:index',
     paymentBalanceKey: id => `balance:${id}`, requisiteLimitKey: id => `limit:${id}`, paymentDetailsKey: id => `details:${id}`,
@@ -352,7 +354,7 @@ test('requisites menu includes a back button to pulse even for an empty registry
 
 test('refresh edits the tracked menu with freshly read balances', async () => {
   const calls = [];
-  const context = vm.createContext({ module: { exports: {} }, console, require: name => name === 'node:async_hooks' ? require(name) : ({
+  const context = vm.createContext({ module: { exports: {} }, console, require: name => name === 'node:async_hooks' ? require(name) : name === './club-ledger-account' ? require('../lib/club-ledger-account') : ({
     isConfigured: () => true,
     pipeline: async commands => {
       if (commands[0][0] === 'EVAL') return [{ result: 1 }];
@@ -462,6 +464,8 @@ test('payment history shows five confirmed operations for this chat with histori
   }));
   items.push({ ...items[6], status: 'paid' }, { ...items[6], owner: { chatId: 'other' }, payer: { chatId: 'other2' } });
   const context = vm.createContext({
+    ...require('../lib/club-ledger-account'),
+    paymentMergeHistoryKey: id => 'poker21:telegram-report:payment-merge-history:'+id,
     isRedisConfigured: () => true,
     PAYMENT_DETAILS_INDEX_KEY: 'index',
     scanRedisKeys: async () => ['index', ...items.map((_, i) => String(i))],
