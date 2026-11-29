@@ -413,12 +413,12 @@ test('requisites count matches the visible registry', () => {
   assert.equal(context.visiblePaymentDetails(items, 'me', false).length, 4);
 });
 
-test('balance menu hides set balance but keeps history, add and subtract', () => {
+test('balance menu only shows history and a return to the main menu', () => {
   const context = vm.createContext({});
   vm.runInContext(source.slice(source.indexOf('function balanceMenuKeyboard('), source.indexOf('async function sendChatBalance(')), context);
   const callbacks = context.balanceMenuKeyboard().inline_keyboard.flat().map(button => button.callback_data);
   assert.equal(callbacks.includes('balmenu:set'), false);
-  for (const callback of ['balmenu:main:history', 'balmenu:payment:history', 'balmenu:add', 'balmenu:subtract', 'pulse:menu']) assert.ok(callbacks.includes(callback));
+  assert.equal(callbacks.join(','), 'balmenu:main:history,balmenu:payment:history,pulse:menu');
 });
 
 test('history lets the user choose a Moscow week and separates both ledgers', async () => {
