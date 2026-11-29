@@ -31,14 +31,23 @@
     const title=node('h3','Подключённые клубы');title.id='connected-clubs-title';
     const close=button('×',()=>dialog.close());close.setAttribute('aria-label','Закрыть');
     const head=node('div','');head.append(title,close);
+    const period=node('select','');
+    period.className='connected-clubs-period';
+    period.setAttribute('aria-label','Период активности клубов');
+    for(const [value,label] of [['current-week','Текущая неделя'],['previous-week','Прошлая неделя'],['all','Всё время']]){
+      const option=node('option',label);option.value=value;period.append(option);
+    }
     const content=node('div','');content.setAttribute('aria-live','polite');
-    dialog.append(head,content);clubsIcon.closest('.club-desk').append(dialog);
+    let loadVersion=0;
+    period.addEventListener('change',load);
+    dialog.append(head,period,content);clubsIcon.closest('.club-desk').append(dialog);
     dialog.onclose=()=>dialog.remove();dialog.showModal();
     async function load(){
+      const version=++loadVersion;
       content.textContent='Загружаем клубы…';
       try{
-        const {clubs,activity,withdrawalsUnavailable}=await api({action:'public-club-list'});
-        if(!dialog.open)return;
+        const {clubs,activity,withdrawalsUnavailable}=await api({action:'public-club-list',period:period.value});
+        if(!dialog.open||version!==loadVersion)return;
         title.textContent='Подключённые клубы · '+clubs.length;
         const table=node('table','');table.className='connected-clubs-table';
         table.setAttribute('aria-labelledby',title.id);
@@ -48,6 +57,7 @@
         }
         const body=table.createTBody();
         const amountFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+        const netFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
         function addActivity(row,count,cents,confirmed,confirmedCents,direction){
           const cell=row.insertCell();
           if(count==null){cell.textContent='—';return;}
@@ -67,17 +77,45 @@
           appendAmounts(completed,confirmed,confirmedCents);
           cell.append(completed);
         }
-        for(const [index,name] of clubs.entries()){
-          const row=body.insertRow(), club=node('th',name), stats=activity?.[index];
+        function addClubRow(row,name,stats){
+          const club=node('th',name);
           club.scope='row';row.append(club);
           addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
           addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
+          if(stats?.placedCompletedCents&&stats?.takenCompletedCents){
+            const {placedCompletedCents:placed,takenCompletedCents:taken}=stats;
+            const total=node('div','');
+            total.className='connected-clubs-net';
+            total.append(node('small','Итого'));
+            for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
+              if(currency==='usd'&&!placed.usd&&!taken.usd)continue;
+              const amount=(taken[currency]-placed[currency])/100;
+              const value=node('strong',netFormat.format(amount)+'\u00a0'+symbol);
+              if(amount)value.className=amount<0?'connected-clubs-net--negative':'connected-clubs-net--positive';
+              total.append(value);
+            }
+            row.cells[2].append(total);
+          }
+        }
+        for(const [index,name] of clubs.entries())addClubRow(body.insertRow(),name,activity?.[index]);
+        if(clubs.length&&activity?.length===clubs.length){
+          const totals={};
+          for(const field of ['placed','taken','placedCompleted','takenCompleted']){
+            totals[field]=0;
+            const cents=totals[field+'Cents']={rub:0,usd:0};
+            for(const stats of activity){
+              totals[field]+=stats[field]||0;
+              cents.rub+=stats[field+'Cents']?.rub||0;
+              cents.usd+=stats[field+'Cents']?.usd||0;
+            }
+          }
+          addClubRow(table.createTFoot().insertRow(),'Всего',totals);
         }
         const viewport=node('div',table);viewport.className='connected-clubs-viewport';
         content.replaceChildren(clubs.length?viewport:node('p','Пока нет подключённых клубов.'));
         if(withdrawalsUnavailable)content.prepend(node('p','Выводы из «Депозитов» временно недоступны. Показаны прямые сделки Poker21.'));
       }catch{
-        content.replaceChildren(node('p','Не удалось загрузить клубы.'),button('Повторить',load));
+        if(dialog.open&&version===loadVersion)content.replaceChildren(node('p','Не удалось загрузить клубы.'),button('Повторить',load));
       }
     }
     await load();
@@ -368,7 +406,7 @@
     const format=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
     const period=w=>format.formatRange(new Date(w.from),new Date(w.to));
     date.type='date';date.setAttribute('aria-label','Выбрать неделю по московскому времени');
-    date.value=new Date(Date.now()+10800000).toISOString().slice(0,10);
+    date.value=new Date(Date.now()-3*3600000).toISOString().slice(0,10);
     function shift(days){date.stepUp(days);load();}
     const prev=button('‹',()=>shift(-7)),next=button('›',()=>shift(7));
     prev.setAttribute('aria-label','Предыдущая неделя');next.setAttribute('aria-label','Следующая неделя');
@@ -383,7 +421,7 @@
         report.replaceChildren();
         const [current,previous]=weeks;
         range.textContent=period(current);
-        if(!current.rows.length&&!previous.rows.length){
+        if(weeks.every(week=>!week.rows.length&&!Object.keys(week.dealTotals||{}).length)){
           const empty=node('div','');empty.className='week-empty';
           empty.append(node('strong','Операций пока нет'),node('small','За выбранную и предыдущую недели нет подтверждённых сделок.'));
           report.append(empty);return;
@@ -391,7 +429,14 @@
         for(const week of weeks){
           const card=node('article','');card.className='week-card';report.append(card);
           card.append(node('small',week===current?'Выбранная неделя':'Предыдущая неделя'),node('h4',period(week)));
-          amountLine(card,'Подтверждено операций',String(week.rows.length));
+          card.append(node('small','Границы недели: понедельник 06:00 МСК → понедельник 06:00 МСК'));
+          for(const [currency,total] of Object.entries(week.dealTotals||{})){
+            const unit=currency==='usd'?'USD':'RUB';
+            amountLine(card,'Оборот сделок',money(total.gross,unit));
+            amountLine(card,'Взял клуб «Два Туза»','−'+money(total.taken,unit));
+            amountLine(card,'Итого',money(total.net,unit));
+          }
+          amountLine(card,'Операций в реестре',String(week.rows.length));
           for(const [currency,t] of Object.entries(week.totals)){
             amountLine(card,'Списано',money(t.debit,currency));
             amountLine(card,'Зачислено',money(t.credit,currency));
@@ -1565,6 +1610,11 @@
     inviteKey.lastChild.placeholder='Вставьте ключ приглашения';
     inviteKey.lastChild.spellcheck=false;inviteKey.lastChild.autocapitalize='none';
     form('Вход по приглашению','activate',[inviteKey],'Активировать ключ',{},entry);
+    const inviteError=node('p','');
+    inviteError.dataset.inviteError='';
+    inviteError.setAttribute('role','alert');
+    inviteError.hidden=true;
+    entry.append(inviteError);
     const ownId=window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
     if(ownId){
       const account=node('small','Ваш Telegram ID');
@@ -1670,6 +1720,7 @@
     if(!hint)return;
     hint.textContent=state?.text||'';
     hint.hidden=!state;
+    hint.toggleAttribute('data-file-too-large',!!state?.fileTooLarge);
     const actions=row.querySelector('.booking-actions');
     if(actions)actions.inert=!!state?.pending;
     const send=row.querySelector('[data-receipt-send]');
@@ -1680,8 +1731,8 @@
     const picker=document.createElement('input');
     picker.type='file';
     picker.accept='image/jpeg,image/png,application/pdf';
-    const update=(text,pending=false)=>{
-      const state={text,pending};
+    const update=(text,pending=false,fileTooLarge=false)=>{
+      const state={text,pending,fileTooLarge};
       receiptFeedback.set(item,state);
       const row=document.querySelector('#club-requisite-list article[data-id="'+CSS.escape(item)+'"]');
       if(row)renderReceiptFeedback(row,state);
@@ -1689,7 +1740,11 @@
     picker.onchange=async()=>{
       const file=picker.files[0];
       if(!file||receiptFeedback.get(item)?.pending)return;
-      if(file.size>2097152){update('Выберите чек до 2 МБ.');return;}
+      if(file.size>2097152){
+        const size=(Math.ceil(file.size*100/1048576)/100).toLocaleString('ru-RU');
+        update('Чек не отправлен: файл слишком большой ('+size+' МБ). Максимум — 2 МБ. Сожмите файл или нажмите «Отправить чек» и выберите файл меньшего размера.',false,true);
+        return;
+      }
       if(busy){update('Дождитесь завершения текущего действия и выберите чек ещё раз.');return;}
       busy=true;
       try{
@@ -1722,6 +1777,9 @@
     if(busy)return;
     const registryAction=['resume','split','take','remove','cancel','paid','remind','recheck','reject','confirm'].includes(body.action);
     busy=true;if(!registryAction)box.inert=true;
+    box.querySelector('[data-status-retry]')?.remove();
+    const inviteError=body.action==='activate'?box.querySelector('[data-invite-error]'):null;
+    if(inviteError)inviteError.hidden=true;
     status.textContent=body.action==='status'?'Загружаем кабинет…':'Выполняем…';
     const issuing=['owner','staff','revoke','create-club','rename-club'].includes(body.action);
     if(issuing){issuerBody.inert=true;issuerStatus.textContent='Выполняем…';}
@@ -1765,7 +1823,17 @@
         }else if(!matches.length&&!latest.withdrawalError)showNotice('Свободного остатка по этой заявке сейчас нет.');
       }
       return;
-    }box.append(button('Обновить',()=>work({action:'status'})));}
+    }
+      if(inviteError){
+        inviteError.textContent=e.message;
+        inviteError.hidden=false;
+        status.textContent='';
+      }else{
+        const retry=button('Обновить',()=>work({action:'status'}));
+        retry.dataset.statusRetry='';
+        box.append(retry);
+      }
+    }
     finally{busy=false;box.inert=false;issuerBody.inert=false;}
   }
   function openPanel(){if(panel.open && !data)work({action:'status'});}

@@ -206,7 +206,7 @@ test("лидерборд: свои баннеры, навигация и пер�
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
   const callbackPattern = source.match(/const scheduleBannersFormatCallback = .*?\.match\((\/.*?\/)\)/)[1];
   const formatRegex = new RegExp(callbackPattern.slice(1, -1));
-  for (const [format, start, count] of [["square", 50, 4], ["story", 46, 2]]) {
+  for (const [format, start, count] of [["square", 47, 4], ["story", 43, 2]]) {
     const entry = scheduleBannerView(1, format).inlineKeyboard.flat().find(b => b.text === "Лидерборд");
     assert.equal(entry.callback_data, `schedule:banners:${format}:${start}`);
     for (let i = 0; i < count; i++) {
@@ -238,7 +238,7 @@ test("воскресенье: главный турнир за 5к в обоих
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
   const callbackPattern = source.match(/const scheduleBannersFormatCallback = .*?\.match\((\/.*?\/)\)/)[1];
   const formatRegex = new RegExp(callbackPattern.slice(1, -1));
-  for (const [format, start, count] of [["square", 46, 4], ["story", 42, 4]]) {
+  for (const [format, start, count] of [["square", 46, 1], ["story", 42, 1]]) {
     const keyboard = scheduleBannerView(1, format).inlineKeyboard;
     const entry = keyboard.find(row => row[0].text === "✅ ПН").at(-1);
     assert.equal(entry.text, "ВСКР");
@@ -260,13 +260,12 @@ test("воскресенье: главный турнир за 5к в обоих
         const selection = scheduleBannerCallbackSelection(null, match);
         assert.match(scheduleBannerView(selection.page, selection.format).text, /Главный турнир за 5к<\/b> · 1 из/);
       }
-      const filename = ["main-tournament-4.png", "main-tournament-5.png", "sunday-magic-hunter.jpg", "sunday-magic-coin.jpg"][i];
-      const file = path.join(__dirname, `../assets/schedule/banners/${format}/month3000/${filename}`);
-      assert.ok(fs.statSync(file).size < 10_000_000);
+      const filename = "sunday/progressive-poster.jpg";
+      const file = path.join(__dirname, "../assets/schedule/banners", filename);
       const metadata = await sharp(file).metadata();
-      if (format === "square") assert.equal(metadata.width, metadata.height);
-      else assert.ok(metadata.height / metadata.width > 1.5);
-      assert.match(view.previewUrl, new RegExp(`${format}/month3000/${filename.replace(".", "\\.")}`));
+      assert.equal(metadata.width, 720);
+      assert.equal(metadata.height, 1280);
+      assert.ok(view.previewUrl.includes(filename));
     }
   }
 });
@@ -324,7 +323,7 @@ test("вся подборка отправляется альбомами выб
 test("хайхенд джекпот: кнопка, баннеры, смена формата и альбом", async () => {
   const { sendScheduleBannerDay } = require("../lib/api-handlers/telegram-report-webhook");
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
-  for (const [format, start] of [["square", 54], ["story", 48]]) {
+  for (const [format, start] of [["square", 51], ["story", 45]]) {
     const count = 5;
     const entry = scheduleBannerView(1, format).inlineKeyboard.flat().find(b => b.text === "Хайхенд джекпот");
     assert.equal(entry.callback_data, `schedule:banners:${format}:${start}`);

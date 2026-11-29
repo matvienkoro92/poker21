@@ -15255,7 +15255,7 @@ if (typeof initChat === "function") initChat();
 if (typeof initPokerShowsPlayer === "function") initPokerShowsPlayer();
 
 var TOURNAMENT_OF_DAY_BY_WEEKDAY = [
-  { name: "PKO Нокаут Прогрессив", buyin: "2 000₽", guarantee: "300 000₽", banner: "home-tournament-sunday-pko-progressive-300k.webp" },
+  { name: "PKO Нокаут Прогрессив", buyin: "2 000₽", guarantee: "300 000₽", banner: "schedule/banners/sunday/progressive-poster.jpg" },
   { name: "Magic MKO", buyin: "500₽", guarantee: "170 000₽", banner: "home-tournament-monday-mystery-bounty-170k.webp" },
   { name: "Турнир Тракториста", buyin: "300₽", guarantee: "150 000₽", banner: "home-tournament-tuesday-tractor-150k-r300-a500.webp" },
   { name: "Нокаут", buyin: "5 000₽", guarantee: "300 000₽", banner: "home-tournament-wednesday-knockout-300k.webp" },

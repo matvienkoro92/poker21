@@ -105,7 +105,7 @@
   ],
   "sun": [
     "Воскресенье\n18:00 МСК · PKO\nБай-ин: 2 000 ₽ · Гарантия: 300 000 ₽",
-    "square/month3000/main-tournament-4.png"
+    catalog.banners.square.sun[0]
   ]
 };
   const day = new Intl.DateTimeFormat('en-US', {weekday:'short',timeZone:'Europe/Moscow'}).format(new Date()).toLowerCase();
@@ -119,7 +119,7 @@
       const evening = data.rows.find(row => row.category === 'day' && row.today && /18[:.]00/.test(row.text));
       const legacyWednesday = data.day === 'wed' && /18[:.]00[^\n]*(?:MKO|МКО|Боевой касарь)/i.test(evening?.text || '');
       if (legacyWednesday) renderEvening(...programme.wed);
-      else renderEvening(evening?.text, data.banners.square[data.day]?.[0]);
+      else renderEvening(evening?.text, data.day === 'sun' ? catalog.banners.square.sun[0] : data.banners.square[data.day]?.[0]);
       byId('desk-status').textContent = '';
     } catch {
       byId('desk-status').textContent = 'Не удалось обновить расписание.';

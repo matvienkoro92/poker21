@@ -481,7 +481,7 @@ test('payment history shows five confirmed operations for this chat with histori
   assert.equal(rows.length, 5);
   assert.equal(rows[0].usd.cents, -10100);
   assert.equal(rows[1].rub.cents, -10000);
-  assert.equal(rows[0].commission, 'Комиссия 1%: −1 $ (уже учтена в сумме операции)');
+  assert.equal(rows[0].commission, 'Комиссия 1%: −1 $');
   assert.equal(rows[1].commission, '');
   context.formatBalanceAmount = cents => String(cents);
   context.formatBalanceTimestamp = value => value;
