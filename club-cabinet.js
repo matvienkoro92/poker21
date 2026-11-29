@@ -81,7 +81,7 @@
     const facts = main ? ['18:00 МСК', ...lines.slice(lines.indexOf(main) + 1).flatMap(line => line.split(' · '))] : ['На сегодня вечерний турнир не указан.'];
     byId('desk-details').replaceChildren(...facts.map(text => {
       const span = document.createElement('span');
-      span.textContent = text.replace(/ (₽|МСК)/g, '\u00a0$1');
+      span.textContent = text.replace(/(\d)[ \u00a0\u202f](?=\d{3}\b)/g, '$1\u00a0').replace(/ (₽|МСК)/g, '\u00a0$1');
       return span;
     }));
 

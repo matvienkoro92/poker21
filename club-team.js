@@ -25,11 +25,12 @@
   clubsIcon.className='connected-clubs-icon';clubsIcon.title='Подключённые клубы';
   clubsIcon.setAttribute('aria-label',clubsIcon.title);clubsIcon.setAttribute('aria-haspopup','dialog');
   document.querySelector('.desk-brand-title').after(clubsIcon);
-  function clubActivityTable(clubs,activity,labelId,showTotals=false){
+  function clubActivityTable(clubs,activity,{labelId,showTotals=false,completedOnly=false}={}){
     const table=node('table','');table.className='connected-clubs-table';
-    table.setAttribute('aria-labelledby',labelId);
+    if(labelId)table.setAttribute('aria-labelledby',labelId);
+    else table.setAttribute('aria-label','Активность клуба');
     const headers=table.createTHead().insertRow();
-    for(const label of ['Клуб','Размещено','Взято']){
+    for(const label of ['Клуб','Взято','Размещено']){
       const heading=node('th',label);heading.scope='col';
       if(label==='Размещено')heading.append(node('small','(получил/должен)'));
       if(label==='Взято')heading.append(node('small','(отправил/мне должны)'));
@@ -40,7 +41,7 @@
     const netFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
     function addActivity(row,count,cents,confirmed,confirmedCents,direction){
       const cell=row.insertCell();
-      if(count==null){cell.textContent='—';return;}
+      if((completedOnly?confirmed:count)==null){cell.textContent='—';return;}
       function appendAmounts(container,number,amounts){
         container.append(node('small',amountFormat.format(number)+' шт.'));
         const sign=direction==='placed'?-1:1;
@@ -48,10 +49,12 @@
         if(rub||!amounts?.usd)container.append(node('strong',amountFormat.format(rub?sign*rub/100:0)+'\u00a0₽'));
         if(amounts?.usd)container.append(node('strong',amountFormat.format(sign*amounts.usd/100)+'\u00a0$'));
       }
-      const total=node('div','');
-      if(count===0)total.className='connected-clubs-empty';
-      appendAmounts(total,count,cents);
-      cell.append(total);
+      if(!completedOnly){
+        const total=node('div','');
+        if(count===0)total.className='connected-clubs-empty';
+        appendAmounts(total,count,cents);
+        cell.append(total);
+      }
       if(confirmed==null)return;
       const completed=node('div','');
       completed.className='connected-clubs-completed connected-clubs-completed--'+direction;
@@ -62,8 +65,8 @@
     function addClubRow(row,name,stats){
       const club=node('th',name);
       club.scope='row';row.append(club);
-      addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
       addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
+      addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
       if(stats?.placedCompletedCents&&stats?.takenCompletedCents){
         const {placedCompletedCents:placed,takenCompletedCents:taken}=stats;
         const total=node('div','');
@@ -96,18 +99,24 @@
     const viewport=node('div',table);viewport.className='connected-clubs-viewport';
     return viewport;
   }
+  function clubActivityPeriodSelect(){
+    const period=node('select','');
+    period.className='connected-clubs-period';
+    period.setAttribute('aria-label','Период активности');
+    for(const [value,label] of [['current-week','Текущая неделя'],['previous-week','Прошлая неделя'],['all','Всё время']]){
+      period.append(new Option(label,value));
+    }
+    return period;
+  }
+  let ownClubPeriod='current-week';
   async function openConnectedClubs(){
     const dialog=node('dialog','');dialog.className='placement-editor connected-clubs-dialog';
     dialog.setAttribute('aria-labelledby','connected-clubs-title');
     const title=node('h3','Подключённые клубы');title.id='connected-clubs-title';
     const close=button('×',()=>dialog.close());close.setAttribute('aria-label','Закрыть');
     const head=node('div','');head.append(title,close);
-    const period=node('select','');
-    period.className='connected-clubs-period';period.hidden=true;
-    period.setAttribute('aria-label','Период активности клубов');
-    for(const [value,label] of [['current-week','Текущая неделя'],['previous-week','Прошлая неделя'],['all','Всё время']]){
-      const option=node('option',label);option.value=value;period.append(option);
-    }
+    const period=clubActivityPeriodSelect();
+    period.hidden=true;
     const content=node('div','');content.setAttribute('aria-live','polite');
     let loadVersion=0;
     period.addEventListener('change',load);
@@ -127,7 +136,7 @@
           content.replaceChildren(clubs.length?names:node('p','Пока нет подключённых клубов.'));
           return;
         }
-        const viewport=clubActivityTable(clubs,activity,title.id,true);
+        const viewport=clubActivityTable(clubs,activity,{labelId:title.id,showTotals:true});
         content.replaceChildren(clubs.length?viewport:node('p','Пока нет подключённых клубов.'));
         if(withdrawalsUnavailable)content.prepend(node('p','Выводы из «Депозитов» временно недоступны. Показаны прямые сделки Poker21.'));
       }catch{
@@ -1269,19 +1278,24 @@
       }
       const clubActivity=node('aside','');
       clubActivity.className='own-club-activity';
-      const activityPeriod=node('small','Текущая неделя');
-      activityPeriod.id='own-club-activity-period';
+      const activityPeriod=clubActivityPeriodSelect();
+      activityPeriod.value=ownClubPeriod;
       const activityContent=node('div','Загружаем статистику…');
       clubActivity.append(activityPeriod,activityContent);
       box.append(clubActivity);
       let activityRequestedAt=0,activityVersion=0;
+      activityPeriod.addEventListener('change',()=>{
+        ownClubPeriod=activityPeriod.value;
+        activityContent.textContent='Загружаем статистику…';
+        void loadClubActivity();
+      });
       async function loadClubActivity(){
         const version=++activityVersion;
         activityRequestedAt=Date.now();
         try{
-          const {activity,withdrawalsUnavailable}=await api({action:'own-club-activity',clubId:requested});
+          const {activity,withdrawalsUnavailable}=await api({action:'own-club-activity',clubId:requested,period:activityPeriod.value});
           if(version!==activityVersion||!clubActivity.isConnected||active!==requested)return;
-          activityContent.replaceChildren(clubActivityTable([c.name],[activity],activityPeriod.id));
+          activityContent.replaceChildren(clubActivityTable([c.name],[activity],{completedOnly:true}));
           if(withdrawalsUnavailable)activityContent.append(node('small','Данные по выводам временно недоступны.'));
         }catch{
           if(version!==activityVersion||!clubActivity.isConnected||active!==requested)return;

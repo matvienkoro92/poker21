@@ -103,7 +103,6 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 .desk-evening::before,.desk-evening::after {position:absolute;content:"";pointer-events:none;z-index:-1;mask-image:none;inset:auto;background:linear-gradient(165deg,#26744a,#053121 67%);border-radius:50%;transform:rotate(-25deg)}
 .desk-evening::before {width:140%;height:70%;right:-70%;top:-45%}
 .desk-evening::after {width:130%;height:70%;right:-61%;bottom:-48%;box-shadow:inset 0 1px 1px #498e5b}
-.desk-evening h2 {font-size:clamp(35px,12vw,76px);margin:9px 0}
 .desk-evening p {font-size:clamp(13px,3.65vw,22px);font-weight:650;line-height:1.4}
 #desk-details span+span::before {content:" · "}
 .club-desk .desk-evening button {color:#0b321c;background:linear-gradient(110deg,#dcfac9,#bbecae);font-weight:750;border-radius:12px;padding-inline:15px}
@@ -116,7 +115,6 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 [data-cabinet-theme=dark] .desk-evening {grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
 [data-cabinet-theme=dark] .desk-evening img {grid-area:1/1;transform:rotate(1deg)}
 [data-cabinet-theme=dark] .desk-evening>div {grid-area:1/2}
-[data-cabinet-theme=dark] .desk-evening h2 {font-size:clamp(30px,9.5vw,64px)}
 [data-cabinet-theme=dark] #desk-details span {display:block}
 [data-cabinet-theme=dark] #desk-details span::before {content:"• "}
 [data-cabinet-theme=dark] .desk-key,[data-cabinet-theme=dark] .desk-icon {color:#ade9a4}
@@ -129,13 +127,16 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 
 /* Keep the poster and the tournament facts within the reference card proportions. */
 .club-desk .desk-evening {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(8px,2vw,16px)}
-.desk-evening h2 {word-break:normal;overflow-wrap:normal}
-.desk-evening h2.desk-long-title {font-size:clamp(21px,6vw,38px);overflow-wrap:break-word}
+.desk-evening > div {min-width:0;container-type:inline-size}
+.desk-evening h2 {font-size:clamp(17px,13cqw,56px);overflow-wrap:anywhere}
+.desk-evening h2.desk-long-title {font-size:clamp(16px,10cqw,38px)}
 .desk-evening #desk-details {font-weight:680;line-height:1.32}
 .desk-evening #desk-details span {display:inline-block}
 .desk-evening::before {inset:-105% -26% auto auto;width:148%;height:124%;border-radius:0 0 60% 0;transform:rotate(-24deg);background:linear-gradient(165deg,#011b13 45%,#2a7742)}
-[data-cabinet-theme=dark] .club-desk .desk-evening {grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}
+[data-cabinet-theme=dark] .club-desk .desk-evening {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
 [data-cabinet-theme=dark] #desk-details span {display:block}
+.club-desk .desk-evening:has(> img[hidden]) {grid-template-columns:minmax(0,1fr)}
+.club-desk .desk-evening:has(> img[hidden]) > div {grid-area:1/1}
 @media(max-width:600px) {
   .club-desk {width:100vw;max-width:none;margin-inline:calc((100% - 100vw)/2);padding-inline:2.2vw}
   .desk-evening #desk-details {font-size:clamp(12px,3.45vw,18px)}
@@ -282,8 +283,10 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 .club-desk #desk-team.club-connected > summary,.club-desk .club-header-balance[hidden],
 .club-desk #club-finance[hidden],#desk-team label[hidden] {display:none}
 .club-desk #desk-team.club-connected {background:none;border:0}
-.club-desk button.club-header-balance {background:transparent;padding:5px 0 5px 8px;border:0;align-content:center;min-height:44px;min-width:0;max-width:50%;cursor:pointer}
-.desk-brand-title {min-width:0;text-align:left;overflow-wrap:anywhere}
+.club-desk button.club-header-balance {background:transparent;padding:5px 0 5px 8px;border:0;align-content:center;min-height:44px;min-width:min-content;max-width:50%;cursor:pointer}
+.desk-brand-title {min-width:min-content;text-align:left;overflow-wrap:anywhere}
+.desk-brand-title h1 {white-space:nowrap}
+.club-header-balance {overflow-wrap:anywhere}
 #club-finance {padding:14px;background:var(--desk-panel);color:var(--desk-text);border:1px solid var(--desk-line);border-radius:14px}
 #club-finance .club-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #club-finance .club-metrics div {display:grid;gap:4px}
@@ -516,7 +519,7 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 .receipt-view object {display:block;width:100%;height:58dvh;border:0}
 .receipt-view small {display:block;margin:6px 0;font-size:13px}
 
-.club-header-history-label {font-size:12px;line-height:1.25;font-weight:400;color:#acb1af}
+.club-header-history-label {white-space:nowrap;font-size:12px;line-height:1.25;font-weight:400;color:#acb1af}
 :root:not([data-cabinet-theme=dark]) .club-header-history-label {color:#626866}
 .club-desk .club-header-balance small {font-size:11px;line-height:1.1;opacity:.8}
 .club-desk .club-header-balance strong {font-size:clamp(14px,3.5vw,18px);line-height:1.15}
@@ -699,6 +702,16 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-names {list-style:none;margin:0;padding:0;overflow:auto;max-height:60vh}
 .connected-clubs-names li {padding:10px 4px;border-bottom:1px solid var(--rule)}
 #desk-team .own-club-activity {display:grid;gap:6px;margin:0 0 12px;color:var(--desk-text)}
-.own-club-activity > small {color:var(--desk-secondary)}
+#desk-team .own-club-activity .connected-clubs-period {min-height:32px;padding:3px 12px}
 .own-club-activity .connected-clubs-viewport {max-height:none;background:var(--desk-panel)}
 .own-club-activity .connected-clubs-table {color:var(--desk-text)}
+.own-club-activity .connected-clubs-completed {margin-top:0;padding-top:0;border-top:0}
+
+@media(max-width:440px){
+  .club-desk .desk-brand {gap:5px;padding-inline:4px}
+  .desk-brand > img {flex:none;width:36px;height:36px}
+  .desk-brand-title h1 {font-size:20px}
+  .club-desk .desk-brand :is(.connected-clubs-icon,.club-header-copy) {width:30px;height:30px;min-height:30px}
+  .club-desk button.club-header-balance {padding-inline:0}
+  .club-header-history-label {font-size:10px}
+}
