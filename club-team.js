@@ -53,7 +53,10 @@
         table.setAttribute('aria-labelledby',title.id);
         const headers=table.createTHead().insertRow();
         for(const label of ['Клуб','Размещено','Взято']){
-          const heading=node('th',label);heading.scope='col';headers.append(heading);
+          const heading=node('th',label);heading.scope='col';
+          if(label==='Размещено')heading.append(node('small','(получено)'));
+          if(label==='Взято')heading.append(node('small','(отправлено)'));
+          headers.append(heading);
         }
         const body=table.createTBody();
         const amountFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
@@ -63,8 +66,10 @@
           if(count==null){cell.textContent='—';return;}
           function appendAmounts(container,number,amounts){
             container.append(node('small',amountFormat.format(number)+' шт.'));
-            if(amounts?.rub||!amounts?.usd)container.append(node('strong',amountFormat.format((amounts?.rub||0)/100)+'\u00a0₽'));
-            if(amounts?.usd)container.append(node('strong',amountFormat.format(amounts.usd/100)+'\u00a0$'));
+            const sign=direction==='taken'?-1:1;
+            const rub=amounts?.rub||0;
+            if(rub||!amounts?.usd)container.append(node('strong',amountFormat.format(rub?sign*rub/100:0)+'\u00a0₽'));
+            if(amounts?.usd)container.append(node('strong',amountFormat.format(sign*amounts.usd/100)+'\u00a0$'));
           }
           const total=node('div','');
           if(count===0)total.className='connected-clubs-empty';
