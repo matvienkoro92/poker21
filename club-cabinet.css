@@ -284,9 +284,19 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 .club-desk #desk-team.club-connected {background:none;border:0}
 .club-desk button.club-header-balance {background:transparent;padding:5px 0 5px 8px;border:0;align-content:center;min-height:44px;min-width:0;max-width:50%;cursor:pointer}
 .desk-brand-title {min-width:0;text-align:left;overflow-wrap:anywhere}
-#club-finance {padding:14px;background:#17211c;border:1px solid #394b41;border-radius:14px}
+#club-finance {padding:14px;background:var(--desk-panel);color:var(--desk-text);border:1px solid var(--desk-line);border-radius:14px}
 #club-finance .club-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #club-finance .club-metrics div {display:grid;gap:4px}
+#club-finance h3 {margin:0 0 10px}
+#club-finance .deal-journal-list {display:grid;gap:8px}
+#club-finance .deal-entry {display:grid;gap:4px;padding:10px 12px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-entry);overflow-wrap:anywhere}
+#club-finance .deal-journal-amount {font-size:18px;font-variant-numeric:tabular-nums}
+#club-finance .deal-entry small {color:var(--desk-secondary)}
+#club-finance .deal-entry:has(.deal-cancel-action) {grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+#club-finance .deal-entry > :not(button) {grid-column:1}
+#club-finance .deal-entry .deal-cancel-action {grid-column:2;grid-row:1 / 4;align-self:center}
+.club-desk button.deal-cancel-action {justify-self:start;min-height:44px;background:#472a31;color:#ffe2e5;border:1px solid #b47b85}
+.club-desk button.deal-cancel-action:focus-visible {outline:2px solid #ffe2e5;outline-offset:2px}
 
 .club-desk.cabinet-topbar {box-sizing:border-box;margin:0 auto;padding-bottom:0;background:var(--desk-paper)}
 
@@ -645,8 +655,8 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-table td :is(small,strong) {display:block}
 .connected-clubs-table td small {font-size:11px;color:#acbeb2}
 .connected-clubs-table .connected-clubs-completed {margin-top:4px;padding-top:4px;border-top:1px solid var(--rule)}
-.connected-clubs-table .connected-clubs-completed--placed :is(small,strong) {color:#c3edb8}
-.connected-clubs-table .connected-clubs-completed--taken :is(small,strong) {color:#ffa3a3}
+.connected-clubs-table .connected-clubs-completed--placed :is(small,strong) {color:#ffa3a3}
+.connected-clubs-table .connected-clubs-completed--taken :is(small,strong) {color:#c3edb8}
 .connected-clubs-table tbody td {vertical-align:top}
 .connected-clubs-table .connected-clubs-net {margin-top:4px;padding-top:4px;border-top:1px solid var(--rule)}
 .connected-clubs-table .connected-clubs-net--negative {color:#ffa3a3}
@@ -685,3 +695,10 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .club-header-copy[data-copied] .club-header-copy__pages {display:none}
 .club-header-copy[data-copied] .club-header-copy__check {display:block;color:var(--desk-edge)}
 .club-header-copy:focus-visible {outline:2px solid var(--desk-edge);outline-offset:2px}
+
+.connected-clubs-names {list-style:none;margin:0;padding:0;overflow:auto;max-height:60vh}
+.connected-clubs-names li {padding:10px 4px;border-bottom:1px solid var(--rule)}
+#desk-team .own-club-activity {display:grid;gap:6px;margin:0 0 12px;color:var(--desk-text)}
+.own-club-activity > small {color:var(--desk-secondary)}
+.own-club-activity .connected-clubs-viewport {max-height:none;background:var(--desk-panel)}
+.own-club-activity .connected-clubs-table {color:var(--desk-text)}
