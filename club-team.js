@@ -37,7 +37,7 @@
     async function load(){
       content.textContent='Загружаем клубы…';
       try{
-        const {clubs,activity}=await api({action:'public-club-list'});
+        const {clubs,activity,withdrawalsUnavailable}=await api({action:'public-club-list'});
         if(!dialog.open)return;
         title.textContent='Подключённые клубы · '+clubs.length;
         const table=node('table','');table.className='connected-clubs-table';
@@ -65,6 +65,7 @@
         }
         const viewport=node('div',table);viewport.className='connected-clubs-viewport';
         content.replaceChildren(clubs.length?viewport:node('p','Пока нет подключённых клубов.'));
+        if(withdrawalsUnavailable)content.prepend(node('p','Выводы из «Депозитов» временно недоступны. Показаны прямые сделки Poker21.'));
       }catch{
         content.replaceChildren(node('p','Не удалось загрузить клубы.'),button('Повторить',load));
       }
