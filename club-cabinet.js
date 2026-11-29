@@ -5,6 +5,22 @@
   const catalog = window.poker21BannerCatalog;
   const preview = byId('desk-preview');
   const fullImage = preview.querySelector('img');
+  const download = preview.querySelector('.desk-preview-download');
+  download.onclick = event => {
+    const app = window.Telegram?.WebApp;
+    if (!app?.initData) return;
+    if (typeof app.downloadFile === 'function' && app.isVersionAtLeast?.('8.0') && download.protocol === 'https:') {
+      try {
+        app.downloadFile({ url: download.href, file_name: download.download });
+        event.preventDefault();
+        return;
+      } catch {}
+    }
+    if (typeof app.openLink === 'function') {
+      app.openLink(download.dataset.original);
+      event.preventDefault();
+    }
+  };
   preview.querySelector('button').onclick = () => preview.close();
   preview.onclick = event => { if (event.target === preview) preview.close(); };
 
@@ -23,6 +39,13 @@
       const view = ++currentView;
       fullImage.src = image.currentSrc || miniature;
       fullImage.alt = alt;
+      const original = new URL(src, document.baseURI);
+      const scheduleRoot = '/assets/schedule/';
+      const filename = decodeURIComponent(original.pathname.split('/').at(-1));
+      download.dataset.original = original.href;
+      download.href = new URL('/banner-download/' + original.pathname.slice(scheduleRoot.length), original.origin).href;
+      download.download = filename;
+      download.textContent = 'Скачать баннер';
       preview.showModal();
       const detail = new Image();
       detail.onload = () => {
