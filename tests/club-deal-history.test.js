@@ -35,7 +35,7 @@ test('today report separates matching amounts by time and links to their IDs',as
   class Clock extends NativeDate{static now(){return now}}
   vm.runInNewContext(fs.readFileSync(path,'utf8'),{module,Date:Clock,process:{env:{POKER21_WITHDRAWALS_SYNC_KEY:'test'}},AbortSignal,
     fetch:async()=>({ok:true,json:async()=>({credits})}),
-    require:id=>id==='./redis'?{pipeline:async cmds=>cmds.map(([op])=>({result:op==='LLEN'?1:op==='LRANGE'?['xyz']:[JSON.stringify(regular)]}))}:load(id)});
+    require:id=>id==='./redis'?{pipeline:async cmds=>cmds.map(([op])=>({result:op==='SCAN'?['0',['poker21:telegram-report:payment-details:xyz','poker21:telegram-report:payment-details:mirror']]:[JSON.stringify(regular),JSON.stringify({...regular,id:'mirror',reservationId:'abc'})]}))}:load(id)});
   assert.equal((await module.exports.todayDeals('1')).length,0);
   const [message]=await module.exports.todayDeals('388008256');
   assert.match(message.text,/28\.11\.2026 · 06:00–06:00 МСК/);
