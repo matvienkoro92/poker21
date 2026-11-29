@@ -616,14 +616,16 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-table {width:100%;table-layout:fixed;border-spacing:0;font-size:clamp(12px,3.55vw,15px)}
 .connected-clubs-table th,.connected-clubs-table td {padding:8px clamp(3px,1.4vw,10px);text-align:right;vertical-align:middle}
 .connected-clubs-table thead th {position:sticky;top:0;background:#24372c;color:#c5dace;font-size:clamp(10px,3vw,12px);font-weight:650}
-.connected-clubs-table th:first-child {width:31%;text-align:left;overflow-wrap:anywhere}
+.connected-clubs-table th:first-child {width:34%;text-align:left;overflow-wrap:anywhere}
 .connected-clubs-table tbody :is(th,td) {border-top:1px solid var(--rule)}
 .connected-clubs-table tbody tr:nth-child(even) {background:#fff1}
 .connected-clubs-table td {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .connected-clubs-table td :is(small,strong) {display:block}
 .connected-clubs-table td small {font-size:11px;color:#acbeb2}
-.connected-clubs-table tbody td:last-child strong {color:#c3edb8}
-.connected-clubs-table tbody td.connected-clubs-empty strong {color:#acbeb2;font-weight:500}
+.connected-clubs-table .connected-clubs-completed {margin-top:4px;padding-top:4px;border-top:1px solid var(--rule)}
+.connected-clubs-table .connected-clubs-completed--placed :is(small,strong) {color:#ffa3a3}
+.connected-clubs-table .connected-clubs-completed--taken :is(small,strong) {color:#c3edb8}
+.connected-clubs-table .connected-clubs-empty strong {color:#acbeb2;font-weight:500}
 
 .requisite-preview .offer-comment {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 

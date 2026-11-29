@@ -43,25 +43,35 @@
         const table=node('table','');table.className='connected-clubs-table';
         table.setAttribute('aria-labelledby',title.id);
         const headers=table.createTHead().insertRow();
-        for(const label of ['Клуб','Размещено','Взято','Проведено']){
+        for(const label of ['Клуб','Размещено','Взято']){
           const heading=node('th',label);heading.scope='col';headers.append(heading);
         }
         const body=table.createTBody();
         const amountFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
-        function addActivity(row,count,cents){
+        function addActivity(row,count,cents,confirmed,confirmedCents,direction){
           const cell=row.insertCell();
           if(count==null){cell.textContent='—';return;}
-          if(count===0&&!cents?.rub&&!cents?.usd)cell.className='connected-clubs-empty';
-          cell.append(node('small',amountFormat.format(count)+' шт.'));
-          if(cents?.rub||!cents?.usd)cell.append(node('strong',amountFormat.format((cents?.rub||0)/100)+' ₽'));
-          if(cents?.usd)cell.append(node('strong',amountFormat.format(cents.usd/100)+' $'));
+          function appendAmounts(container,number,amounts){
+            container.append(node('small',amountFormat.format(number)+' шт.'));
+            if(amounts?.rub||!amounts?.usd)container.append(node('strong',amountFormat.format((amounts?.rub||0)/100)+'\u00a0₽'));
+            if(amounts?.usd)container.append(node('strong',amountFormat.format(amounts.usd/100)+'\u00a0$'));
+          }
+          const total=node('div','');
+          if(count===0)total.className='connected-clubs-empty';
+          appendAmounts(total,count,cents);
+          cell.append(total);
+          if(confirmed==null)return;
+          const completed=node('div','');
+          completed.className='connected-clubs-completed connected-clubs-completed--'+direction;
+          completed.setAttribute('aria-label','Проведено: '+confirmed+' шт.');
+          appendAmounts(completed,confirmed,confirmedCents);
+          cell.append(completed);
         }
         for(const [index,name] of clubs.entries()){
           const row=body.insertRow(), club=node('th',name), stats=activity?.[index];
           club.scope='row';row.append(club);
-          addActivity(row,stats?.placed,stats?.placedCents);
-          addActivity(row,stats?.taken,stats?.takenCents);
-          addActivity(row,stats?.completed,stats?.completedCents);
+          addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
+          addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
         }
         const viewport=node('div',table);viewport.className='connected-clubs-viewport';
         content.replaceChildren(clubs.length?viewport:node('p','Пока нет подключённых клубов.'));
