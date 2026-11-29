@@ -127,7 +127,7 @@
     "square/saturday/saturday-fast-track-1.jpg"
   ],
   "sun": [
-    "Воскресенье\n18:00 МСК · PKO\nБай-ин: 2 000 ₽ · Гарантия: 300 000 ₽",
+    "Воскресенье\n18:00 МСК · Волшебный пятак\nKO Progressive · Бай-ин: 5 000 ₽ · Гарантия: 500 000 ₽",
     catalog.banners.square.sun[0]
   ]
 };
@@ -142,7 +142,8 @@
       const evening = data.rows.find(row => row.category === 'day' && row.today && /18[:.]00/.test(row.text));
       const legacyWednesday = data.day === 'wed' && /18[:.]00[^\n]*(?:MKO|МКО|Боевой касарь)/i.test(evening?.text || '');
       if (legacyWednesday) renderEvening(...programme.wed);
-      else renderEvening(evening?.text, data.day === 'sun' ? catalog.banners.square.sun[0] : data.banners.square[data.day]?.[0]);
+      else if (data.day === 'sun') renderEvening(...programme.sun);
+      else renderEvening(evening?.text, data.banners.square[data.day]?.[0]);
       byId('desk-status').textContent = '';
     } catch {
       byId('desk-status').textContent = 'Не удалось обновить расписание.';
