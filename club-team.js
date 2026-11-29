@@ -25,15 +25,15 @@
   clubsIcon.className='connected-clubs-icon';clubsIcon.title='Подключённые клубы';
   clubsIcon.setAttribute('aria-label',clubsIcon.title);clubsIcon.setAttribute('aria-haspopup','dialog');
   document.querySelector('.desk-brand-title').after(clubsIcon);
-  function clubActivityTable(clubs,activity,{labelId,showTotals=false,completedOnly=false}={}){
+  function clubActivityTable(clubs,activity,{labelId,showTotals=false,completedOnly=false,paymentBalance=null}={}){
     const table=node('table','');table.className='connected-clubs-table';
     if(labelId)table.setAttribute('aria-labelledby',labelId);
     else table.setAttribute('aria-label','Активность клуба');
     const headers=table.createTHead().insertRow();
-    for(const label of ['Клуб','Взято','Размещено']){
-      const heading=node('th',label);heading.scope='col';
+    for(const label of ['Клуб','Отправил','Размещено']){
+      const heading=node('th',completedOnly&&label==='Клуб'?'Ваш клуб':label);heading.scope='col';
       if(label==='Размещено')heading.append(node('small','(получил/должен)'));
-      if(label==='Взято')heading.append(node('small','(отправил/мне должны)'));
+      if(label==='Отправил')heading.append(node('small','(мне должны)'));
       headers.append(heading);
     }
     const body=table.createTBody();
@@ -67,13 +67,14 @@
       club.scope='row';row.append(club);
       addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
       addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
-      if(stats?.placedCompletedCents&&stats?.takenCompletedCents){
+      if(completedOnly?paymentBalance:stats?.placedCompletedCents&&stats?.takenCompletedCents){
         const {placedCompletedCents:placed,takenCompletedCents:taken}=stats;
         const total=node('div','');
         total.className='connected-clubs-net';
         for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
-          if(currency==='usd'&&!placed.usd&&!taken.usd)continue;
-          const amount=(taken[currency]-placed[currency])/100;
+          const cents=completedOnly?paymentBalance[currency]:taken[currency]-placed[currency];
+          if(currency==='usd'&&!cents&&(completedOnly||!placed.usd&&!taken.usd))continue;
+          const amount=cents/100;
           const value=node('strong',netFormat.format(amount)+'\u00a0'+symbol);
           if(amount)value.className=amount<0?'connected-clubs-net--negative':'connected-clubs-net--positive';
           const label=amount<0?'Я должен':amount>0?'Мне должны':'Итого';
@@ -164,17 +165,18 @@
       copyMiniApp.setAttribute('aria-label','Скопировать ссылку на мини-приложение');
     },1800);
   });
-  const headerBalance=node('button','');headerBalance.type='button';headerBalance.hidden=true;headerBalance.className='club-header-balance';
+  const headerBalance=node('div','');headerBalance.hidden=true;headerBalance.className='club-header-balance';
   document.querySelector('.desk-brand').append(headerBalance);
   const finance=node('section','');
   finance.id='club-finance';finance.hidden=true;
-  headerBalance.closest('header').after(finance);
-  headerBalance.setAttribute('aria-controls',finance.id);
+  const journalButton=button('📋 Журнал операций');
+  journalButton.className='club-journal-toggle';
+  journalButton.setAttribute('aria-controls',finance.id);
   let historyRequest=0;
-  headerBalance.onclick=async()=>{
+  journalButton.onclick=async()=>{
     finance.hidden=!finance.hidden;
     const version=++historyRequest,clubId=active;
-    headerBalance.setAttribute('aria-expanded',String(!finance.hidden));
+    journalButton.setAttribute('aria-expanded',String(!finance.hidden));
     if(finance.hidden)return;
     finance.textContent='Загружаем журнал операций…';
     try{
@@ -228,7 +230,7 @@
         try{
           await api({action:'deal-void',item:id,revision:d.revision});
           content.textContent='Сделка отменена. Балансы обновлены.';
-          if(!finance.hidden){finance.hidden=true;await headerBalance.onclick();}
+          if(!finance.hidden){finance.hidden=true;await journalButton.onclick();}
           await refreshBalances?.();
         }catch(e){error.textContent=e.message;}
       },'danger');
@@ -1190,7 +1192,7 @@
     const clubs=data.memberships;
     headerBalance.hidden=!clubs.length;
     finance.hidden=true;finance.textContent='Загружаем баланс…';
-    headerBalance.setAttribute('aria-expanded','false');
+    journalButton.setAttribute('aria-expanded','false');
     panel.classList.toggle('club-connected',!!clubs.length);
     if(clubs.length)panel.open=true;
     if(!active&&ownerBooking&&clubs.some(c=>c.clubId==='758417'))active='758417';
@@ -1236,26 +1238,28 @@
       const requested=active;
       clubName.textContent=c.name;
       const mainSum=node('strong','…'),paymentSum=node('strong','…');
-      const historyLabel=node('span','📋 Журнал операций');
-      historyLabel.className='club-header-history-label';
-      headerBalance.append(node('small','Основной'),mainSum,node('small','Реквизиты'),paymentSum,historyLabel);
-      headerBalance.setAttribute('aria-label','Баланс клуба '+c.name+'. Открыть журнал операций');
+      headerBalance.append(node('small','Основной'),mainSum,node('small','Реквизиты'),paymentSum);
       dashboard.className='club-dashboard';
       const destination=document.getElementById('players-rake-content');
       if(destination)destination.append(dashboard);
       else panel.after(dashboard);
       if(c.role==='owner')dashboard.textContent='Загружаем статистику…';
-      let balanceVersion=0;
+      let balanceVersion=0,paymentBalance=null;
+      let renderActivity=()=>{};
       const updateBalances=()=>{const version=++balanceVersion;return api({action:'balances',clubId:requested}).then(result=>{
         if(version!==balanceVersion||!dashboard.isConnected || active!==requested)return;
         const accounts=result.accounts||[];
         const total=k=>accounts.reduce((n,a)=>n+(a[k] ?? 0),0);
         mainSum.replaceChildren(result.balanceError?'Недоступен':accounts.length ? currentBalance(total('rub'),total('usd')) : '—');
-        paymentSum.replaceChildren(result.balanceError?'Недоступен':accounts.length?currentBalance(total('paymentRub'),total('paymentUsd')):'—');
+        paymentBalance=!result.balanceError&&accounts.length?{rub:total('paymentRub'),usd:total('paymentUsd')}:null;
+        paymentSum.replaceChildren(result.balanceError?'Недоступен':paymentBalance?currentBalance(paymentBalance.rub,paymentBalance.usd):'—');
+        renderActivity();
 
       }).catch(()=>{
         if(version!==balanceVersion||!dashboard.isConnected || active!==requested)return;
         mainSum.textContent=paymentSum.textContent='Недоступен';
+        paymentBalance=null;
+        renderActivity();
 
       });};
       refreshBalances=updateBalances;updateBalances();
@@ -1281,11 +1285,20 @@
       const activityPeriod=clubActivityPeriodSelect();
       activityPeriod.value=ownClubPeriod;
       const activityContent=node('div','Загружаем статистику…');
-      clubActivity.append(activityPeriod,activityContent);
-      box.append(clubActivity);
-      let activityRequestedAt=0,activityVersion=0;
+      const activityActions=node('div','');
+      activityActions.className='own-club-activity-actions';
+      activityActions.append(journalButton,activityPeriod);
+      clubActivity.append(activityContent,activityActions,finance);
+      let activityRequestedAt=0,activityVersion=0,activityResult;
+      renderActivity=()=>{
+        if(!activityResult||!clubActivity.isConnected)return;
+        const {activity,withdrawalsUnavailable}=activityResult;
+        activityContent.replaceChildren(clubActivityTable([c.name],[activity],{completedOnly:true,paymentBalance}));
+        if(withdrawalsUnavailable)activityContent.append(node('small','Данные по выводам временно недоступны.'));
+      };
       activityPeriod.addEventListener('change',()=>{
         ownClubPeriod=activityPeriod.value;
+        activityResult=null;
         activityContent.textContent='Загружаем статистику…';
         void loadClubActivity();
       });
@@ -1293,16 +1306,16 @@
         const version=++activityVersion;
         activityRequestedAt=Date.now();
         try{
-          const {activity,withdrawalsUnavailable}=await api({action:'own-club-activity',clubId:requested,period:activityPeriod.value});
+          const result=await api({action:'own-club-activity',clubId:requested,period:activityPeriod.value});
           if(version!==activityVersion||!clubActivity.isConnected||active!==requested)return;
-          activityContent.replaceChildren(clubActivityTable([c.name],[activity],{completedOnly:true}));
-          if(withdrawalsUnavailable)activityContent.append(node('small','Данные по выводам временно недоступны.'));
+          activityResult=result;
+          renderActivity();
         }catch{
           if(version!==activityVersion||!clubActivity.isConnected||active!==requested)return;
+          activityResult=null;
           activityContent.replaceChildren(node('small','Не удалось загрузить статистику.'),button('Повторить',loadClubActivity));
         }
       }
-      void loadClubActivity();
       const requisites=node('div','');box.append(requisites);
       if(clubs.length===1)choice.hidden=true;
       const registry=await api({action:'list',clubId:active,bookingId:ownerBooking||undefined,chatId:selectedGroups.get(active)});
@@ -1314,20 +1327,26 @@
         select.onchange=()=>{selectedGroups.set(active,select.value);work({action:'status'});};
         requisites.append(selector);
       }
-      const actions=node('div','');actions.className='requisite-actions';
+      const actions=node('div','');actions.className='requisite-actions requisite-toolbar';
       actions.setAttribute('role','group');actions.setAttribute('aria-label','Реквизиты');
       const registryKey=JSON.stringify([active,chatId]);
       if(widgetOffer||openRequisitesOnLaunch)expandedRegistry=registryKey;
       const list=node('div','');list.hidden=expandedRegistry!==registryKey;list.id='club-requisite-list';
-      const take=button('Реквизиты',()=>{
+      const take=button('',()=>{
         list.hidden=!list.hidden;
         expandedRegistry=list.hidden?'':registryKey;
         take.setAttribute('aria-expanded',String(!list.hidden));
         if(!list.hidden)refresh();
       });
+      const takeLabel=node('span','Реквизиты');
+      const takeHint=node('small','Развернуть');
+      takeHint.className='requisites-expand-hint';
+      take.append(node('span',''));
+      take.firstChild.append(takeLabel,takeHint);
       take.setAttribute('aria-expanded',String(!list.hidden));take.setAttribute('aria-controls',list.id);
       const place=button('Разместить',null);place.disabled=!chatId;place.setAttribute('aria-haspopup','dialog');
-      requisites.append(actions,list);actions.append(take,place);
+      requisites.append(actions,list,clubActivity);actions.append(take,place);
+      void loadClubActivity();
       const pool=node('div',''),cards=node('div','');
       pool.className='requisite-actions request-pool-actions';
       cards.id='club-request-list';cards.hidden=true;
@@ -1439,7 +1458,7 @@
         }
         updateRequests();
         const items=registry.items;
-        take.textContent='Реквизиты · '+items.length;
+        takeLabel.textContent='Реквизиты · '+items.length;
         const signature=JSON.stringify([items,registry.selectedBooking,registry.withdrawalError,registry.canResumeHousePause]);
         if(signature===lastContents&&!list.querySelector('.requisite-refresh-error'))return;
         lastContents=signature;
@@ -1864,10 +1883,10 @@
       if(body.action==='status'&&data.memberships?.length&&!checkedWriteAccessOnEntry){
         checkedWriteAccessOnEntry=true;
         void inviteNotificationAccess(window.Telegram?.WebApp).then(granted=>{
-          if(!granted)showNotice('Чтобы получать сообщения, откройте Poker21 Assist и нажмите «Старт».');
+          if(!granted)showNotice('Чтобы получать оповещения, откройте Poker21 Assist и нажмите «Старт».');
         });
       }
-      if(body.action==='activate')showNotice(writeAccess?'Ключ активирован. Бот может писать вам в личку.':'Ключ активирован. Чтобы получать сообщения, откройте Poker21 Assist и нажмите «Старт».');
+      if(body.action==='activate')showNotice(writeAccess?'Ключ активирован. Бот может писать вам в личку.':'Ключ активирован. Чтобы получать оповещения, откройте Poker21 Assist и нажмите «Старт».');
       if(issuing)issuerStatus.textContent=body.action==='rename-club'?'Название клуба сохранено.':result.selectedClubId?(result.existing?'Клуб уже есть в списке и выбран.':'Клуб создан и выбран.') :body.action==='revoke'?'Доступ отозван.':'';
     }catch(e){if(issuing)issuerStatus.textContent=e.message;status.textContent=e.message;if(registryAction){
       const latest=await refreshVisibleList?.(true);

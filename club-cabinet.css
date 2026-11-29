@@ -283,7 +283,7 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 .club-desk #desk-team.club-connected > summary,.club-desk .club-header-balance[hidden],
 .club-desk #club-finance[hidden],#desk-team label[hidden] {display:none}
 .club-desk #desk-team.club-connected {background:none;border:0}
-.club-desk button.club-header-balance {background:transparent;padding:5px 0 5px 8px;border:0;align-content:center;min-height:44px;min-width:min-content;max-width:50%;cursor:pointer}
+.club-desk .club-header-balance {min-width:0;max-width:50%}
 .desk-brand-title {min-width:min-content;text-align:left;overflow-wrap:anywhere}
 .desk-brand-title h1 {white-space:nowrap}
 .club-header-balance {overflow-wrap:anywhere}
@@ -519,8 +519,6 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 .receipt-view object {display:block;width:100%;height:58dvh;border:0}
 .receipt-view small {display:block;margin:6px 0;font-size:13px}
 
-.club-header-history-label {white-space:nowrap;font-size:12px;line-height:1.25;font-weight:400;color:#acb1af}
-:root:not([data-cabinet-theme=dark]) .club-header-history-label {color:#626866}
 .club-desk .club-header-balance small {font-size:11px;line-height:1.1;opacity:.8}
 .club-desk .club-header-balance strong {font-size:clamp(14px,3.5vw,18px);line-height:1.15}
 
@@ -633,7 +631,7 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 :is(#desk-team,#club-requests) .placement-editor .request-close {flex:none;width:44px;height:44px;margin:0;padding:0;background:transparent;color:inherit;border:0;font-size:26px;line-height:1}
 
 #desk-team #club-requisite-list .requisite-preview button.deal-remove {
-  justify-self:end;width:auto;min-height:44px;padding:4px 8px;border:0;
+  width:auto;min-height:44px;padding:4px 8px;border:0;
   background:transparent;color:#d9abad;font-size:14px;font-weight:500;
 }
 
@@ -688,21 +686,29 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 #club-requisites-broadcast > small:not(:empty) {display:block;margin-top:6px;white-space:pre-line}
 
 .club-desk .desk-brand .club-header-copy {
-  display:grid;place-items:center;box-sizing:border-box;flex:none;
+  display:grid;place-items:center;position:relative;box-sizing:border-box;flex:none;
   width:36px;height:36px;min-height:0;padding:0;
   border:1px solid var(--desk-line);border-radius:9px;
   background:var(--desk-panel);color:var(--desk-text);cursor:pointer;
 }
 .club-desk .desk-brand .club-header-copy[hidden],
-.club-header-copy__check,
-.club-header-copy[data-copied] .club-header-copy__pages {display:none}
-.club-header-copy[data-copied] .club-header-copy__check {display:block;color:var(--desk-edge)}
+.club-header-copy__notice,
+.club-header-copy[data-copied] svg {display:none}
+.club-header-copy[data-copied] .club-header-copy__notice {
+  position:absolute;z-index:2;top:calc(100% + 4px);right:0;
+  display:block;padding:5px 8px;border:1px solid var(--desk-edge);border-radius:7px;
+  background:var(--desk-panel);color:var(--desk-text);font-size:11px;white-space:nowrap;
+}
 .club-header-copy:focus-visible {outline:2px solid var(--desk-edge);outline-offset:2px}
 
 .connected-clubs-names {list-style:none;margin:0;padding:0;overflow:auto;max-height:60vh}
 .connected-clubs-names li {padding:10px 4px;border-bottom:1px solid var(--rule)}
-#desk-team .own-club-activity {display:grid;gap:6px;margin:0 0 12px;color:var(--desk-text)}
-#desk-team .own-club-activity .connected-clubs-period {min-height:32px;padding:3px 12px}
+#desk-team .own-club-activity {display:grid;gap:5px;margin:18px 0 8px;color:var(--desk-text)}
+#desk-team .own-club-activity .connected-clubs-period {
+  width:auto;max-width:100%;min-height:30px;padding:3px 10px;
+  border:1px solid var(--rule);border-radius:999px;
+  background:var(--desk-panel);color:var(--desk-secondary);font-size:12px;
+}
 .own-club-activity .connected-clubs-viewport {max-height:none;background:var(--desk-panel)}
 .own-club-activity .connected-clubs-table {color:var(--desk-text)}
 .own-club-activity .connected-clubs-completed {margin-top:0;padding-top:0;border-top:0}
@@ -712,6 +718,21 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
   .desk-brand > img {flex:none;width:36px;height:36px}
   .desk-brand-title h1 {font-size:20px}
   .club-desk .desk-brand :is(.connected-clubs-icon,.club-header-copy) {width:30px;height:30px;min-height:30px}
-  .club-desk button.club-header-balance {padding-inline:0}
-  .club-header-history-label {font-size:10px}
+  }
+
+.own-club-activity-actions {display:flex;align-items:center;justify-content:space-between;gap:6px}
+#desk-team .own-club-activity-actions .club-journal-toggle {
+  min-height:30px;padding:3px 5px;border:0;background:transparent;
+  color:var(--desk-secondary);font-size:12px;white-space:nowrap;cursor:pointer;
+}
+
+#desk-team .requisites-expand-hint {display:block;text-align:left;color:var(--desk-secondary);font-size:11px;font-weight:500}
+#desk-team [aria-expanded=true] .requisites-expand-hint {display:none}
+
+#desk-team .requisite-toolbar {
+  padding:6px 10px;border:1px solid var(--rule);border-radius:12px;
+  background:var(--desk-entry);
+}
+#desk-team .requisite-toolbar [aria-controls="club-requisite-list"]::after {
+  width:9px;height:9px;border-width:0 3px 3px 0;color:var(--desk-edge);flex:none;
 }
