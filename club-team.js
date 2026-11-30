@@ -21,6 +21,46 @@
   if(historyDeal||widgetOffer||openRequisitesOnLaunch)panel.open=true;
   const node=(tag,text)=>{const el=document.createElement(tag);if(text instanceof Node)el.append(text);else el.textContent=text;return el;};
   const clubName=document.querySelector('.desk-brand-club');
+  const brandLogo=document.querySelector('.desk-brand > img');
+  const balanceTransferButton=button(brandLogo.cloneNode(),openBalanceTransfer);
+  balanceTransferButton.className='desk-balance-transfer';
+  balanceTransferButton.title='Перенести балансы реквизитов';
+  balanceTransferButton.setAttribute('aria-label',balanceTransferButton.title);
+  balanceTransferButton.setAttribute('aria-haspopup','dialog');
+  function openBalanceTransfer(){
+    const requestId=crypto.randomUUID();
+    const dialog=node('dialog','');
+    dialog.className='placement-editor deal-confirm';
+    dialog.setAttribute('aria-label',balanceTransferButton.title);
+    const feedback=node('p','');
+    feedback.setAttribute('role','status');
+    const close=button('Закрыть',()=>dialog.close(),'secondary');
+    const submit=button('Перенести балансы',async()=>{
+      submit.disabled=close.disabled=true;
+      feedback.textContent='Переносим балансы…';
+      try{
+        const result=await api({action:'merge-club-requisite-balances',requestId});
+        feedback.textContent=result.count
+          ? 'Перенос выполнен. Клубов: '+result.clubCount+'. Отчёты поставлены в очередь.'
+          : 'Ненулевых балансов реквизитов нет.';
+        submit.hidden=true;
+        void Promise.resolve(refreshBalances?.()).catch(()=>{});
+      }catch(error){
+        feedback.textContent=error.message;
+        submit.disabled=false;
+      }finally{
+        close.disabled=false;
+      }
+    });
+    dialog.addEventListener('cancel',event=>{if(close.disabled)event.preventDefault();});
+    dialog.onclose=()=>dialog.remove();
+    dialog.append(node('h3',balanceTransferButton.title),
+      node('p','Все текущие балансы реквизитов клубов перейдут в основные с сохранением знака. Владельцы получат отчёт в боте.'),
+      feedback,close,submit);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   const clubsIcon=button('♣',openConnectedClubs);
   clubsIcon.className='connected-clubs-icon';clubsIcon.title='Подключённые клубы';
   clubsIcon.setAttribute('aria-label',clubsIcon.title);clubsIcon.setAttribute('aria-haspopup','dialog');
@@ -1174,6 +1214,8 @@
     document.querySelector('.club-dashboard')?.remove();
     clubName.textContent='';
     if(copyMiniApp)copyMiniApp.hidden=!data.miniAppInviteUrl;
+    if(data.canInspectClubs&&brandLogo.isConnected)brandLogo.replaceWith(balanceTransferButton);
+    if(!data.canInspectClubs&&balanceTransferButton.isConnected)balanceTransferButton.replaceWith(brandLogo);
     headerBalance.replaceChildren();
     issuer.hidden=!data.directory;
     clubList.hidden=weekly.hidden=manual.hidden=pendingConfirmations.hidden=broadcastPanel.hidden=!data.canInspectClubs;

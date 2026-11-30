@@ -12,6 +12,7 @@
 .club-desk [hidden],#desk-status:empty {display:none}
 .club-desk small {display:block;font-size:13px;color:var(--muted)}
 .desk-brand {display:flex;align-items:center;gap:12px;margin:5px 0 4px}
+.club-desk .desk-brand .desk-balance-transfer {flex:none;display:grid;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
 .desk-brand img {width:49px;height:49px;border-radius:50%;object-fit:cover}
 .desk-brand small,.desk-evening small {font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
 .desk-brand h1 {margin:2px 0 0;font-family:inherit;font-weight:730;font-size:clamp(25px,5vw,34px);line-height:1.12;letter-spacing:-.045em;color:var(--ink)}
@@ -715,7 +716,7 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 
 @media(max-width:440px){
   .club-desk .desk-brand {gap:5px;padding-inline:4px}
-  .desk-brand > img {flex:none;width:36px;height:36px}
+  .desk-brand > img,.desk-brand .desk-balance-transfer img {flex:none;width:36px;height:36px}
   .desk-brand-title h1 {font-size:20px}
   .club-desk .desk-brand :is(.connected-clubs-icon,.club-header-copy) {width:30px;height:30px;min-height:30px}
   }

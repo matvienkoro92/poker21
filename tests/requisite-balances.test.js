@@ -18,13 +18,13 @@ test('merge submits signed balances and both histories in one atomic idempotent 
       assert.equal(command, 'EVAL');
       assert.equal(operationKey, 'poker21:telegram-report:requisite-merge:op');
       assert.equal(JSON.parse(accounts)[0].target, 'main:club');
-      assert.match(script, /EXISTS/);
-      assert.match(script, /INCRBY', a.target, amount/);
+      assert.match(script, /GET', KEYS\[1\]/);
+      assert.match(script, /INCRBY', a.target/);
       assert.match(script, /SET', a.source, '0'/);
-      assert.match(script, /entry.rub.cents = -amount/);
+      assert.match(script, /entry\[currency\].cents = -amount/);
       assert.match(script, /LPUSH', a.history/);
       assert.match(script, /LPUSH', a.paymentHistory/);
-      return [{ result: [1, -1921000] }];
+      return [{ result: [1, -1921000, 0, 0, '[]'] }];
     },
   });
   vm.runInContext(source.slice(source.indexOf('async function mergeRequisiteBalances('), source.indexOf('async function totalRequisiteFees(')), context);
