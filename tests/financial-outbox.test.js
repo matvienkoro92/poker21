@@ -11,6 +11,7 @@ function fixture() {
   const redis = async commands => commands.map(([cmd, key, ...args]) => {
     let result;
     if (cmd === 'ZRANGEBYSCORE') result = [...due].filter(([, time]) => time <= Number(args[1])).map(([id]) => id);
+    else if (cmd === 'ZSCAN') result = ['0', [...due].filter(([id]) => id.startsWith('merge:cabinet:')).flatMap(([id, time]) => [id, String(time)])];
     else if (cmd === 'GET') result = values.get(key) || null;
     else if (cmd === 'SET') {
       result = args.includes('NX') && values.has(key) ? null : 'OK';
@@ -175,4 +176,34 @@ test('extension and expiry update the original booking with the same Moscow dead
   assert.match(sent[2].text,/продлил.*22:05 МСК/);
   assert.match(sent[4].text,/Срок брони истёк в 22:05 МСК/);
   assert.equal(sent[2].message_id,1);assert.equal(sent[4].message_id,1);
+});
+
+
+test('minute recovery completes only due cabinet transfers and skips acknowledged reports', async () => {
+  const f = fixture();
+  const id = 'merge:cabinet:completed-transfer';
+  const key = PREFIX + id;
+  const transfers = Array.from({length:14}, (_, index) => ({
+    clubId: String(index + 1), clubName: 'Клуб ' + (index + 1), currency: 'rub',
+    amount: 100, before: 0, after: 100,
+  }));
+  const clubs = Object.fromEntries(transfers.map(({clubId}) => [clubId, {owner: String(100 + Number(clubId))}]));
+  f.values.set('poker21:club-cabinet:access:v1', JSON.stringify({clubs}));
+  f.values.set(key, JSON.stringify({kind:'club-balance-merge', id, transfers}));
+  f.due.set(id, 0);
+  for (const {clubId} of transfers.slice(0, 4)) {
+    f.values.set(key + ':club:' + clubId + ':recipient:' + clubs[clubId].owner, 'sent');
+  }
+  f.due.set('merge:cabinet:future', 60000);
+  const sent = [];
+  const options = {redis:f.redis, now:()=>100, cabinetMergesOnly:true, send:async message=>{
+    sent.push(message.chat_id);
+    return {ok:true, result:{message_id:sent.length}};
+  }};
+  assert.deepEqual(await drain(options), {delivered:10});
+  assert.deepEqual(sent, transfers.slice(4).map(({clubId})=>clubs[clubId].owner));
+  assert.equal(f.values.get(key + ':delivered'), '100');
+  assert.deepEqual(await drain(options), {delivered:0});
+  assert.equal(sent.length, 10);
+  assert.deepEqual([...f.due.keys()], ['test','merge:cabinet:future']);
 });
