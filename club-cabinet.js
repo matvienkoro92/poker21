@@ -74,76 +74,43 @@
       thumbnail('./assets/schedule/banners/' + file, label + ' · баннер ' + (index + 1), './assets/banner-previews/' + file + '.webp', './assets/banner-previews/' + file + '.webp.view.webp')
     ));
   }
-  function renderEvening(text, art) {
-    const lines = (text || '').split('\n');
-    const main = lines.find(line => /18[:.]00/.test(line));
-    byId('desk-event').textContent = main?.replace(/^.*?18[:.]00\s*(?:МСК)?\s*[·—-]?\s*/i, '') || 'Турнир вечера';
-    const facts = main ? ['18:00 МСК', ...lines.slice(lines.indexOf(main) + 1).flatMap(line => line.split(' · '))] : ['На сегодня вечерний турнир не указан.'];
+  const rubles = new Intl.NumberFormat('ru-RU');
+  function renderEvening({title, time, format, buyIn, guarantee, banner}) {
+    const heading = byId('desk-event');
+    heading.textContent = title;
+    heading.classList.toggle('desk-long-title', title.length > 12);
+    const facts = [time, format, 'Бай-ин: ' + rubles.format(buyIn) + ' ₽', 'Гарантия: ' + rubles.format(guarantee) + ' ₽'].filter(Boolean);
     byId('desk-details').replaceChildren(...facts.map(text => {
       const span = document.createElement('span');
-      span.textContent = text.replace(/(\d)[ \u00a0\u202f](?=\d{3}\b)/g, '$1\u00a0').replace(/ (₽|МСК)/g, '\u00a0$1');
+      span.textContent = text.replace(/ (₽|МСК)/g, '\u00a0$1');
       return span;
     }));
-
-    byId('desk-art').hidden = !art || !main;
-    if (art && main) {
-      const image = byId('desk-art');
-      const miniature = art.startsWith('./assets/') ? art : './assets/banner-previews/' + art + '.webp';
-      if (image.getAttribute('src') !== miniature) {
-        image.onerror = () => {
-          image.onerror = null;
-          if (!art.startsWith('./assets/')) image.src = './assets/schedule/banners/' + art;
-        };
-        image.fetchPriority = 'high';
-        image.src = miniature;
-      }
+    const image = byId('desk-art');
+    image.hidden = false;
+    const miniature = './assets/banner-previews/' + banner + '.webp';
+    if (image.getAttribute('src') !== miniature) {
+      image.onerror = () => {
+        image.onerror = null;
+        image.src = './assets/schedule/banners/' + banner;
+      };
+      image.fetchPriority = 'high';
+      image.src = miniature;
     }
-    byId('desk-event').classList.toggle('desk-long-title', byId('desk-event').textContent.length > 12);
   }
-  // First paint uses the bot's weekly programme; the live response takes precedence.
-  const programme = {
-  "mon": [
-    "Понедельник\n18:00 МСК · MKO\nБай-ин: 500 ₽ · Гарантия: 170 000 ₽",
-    "square/monday/monday-1.jpg"
-  ],
-  "tue": [
-    "Вторник\n18:00 МСК · Rebuy\nБай-ин: 300 ₽ · Гарантия: 150 000 ₽",
-    "square/tuesday/tuesday-1.jpg"
-  ],
-  "wed": [
-    "Среда\n18:00 МСК · Боевой касарь\nФормат: ПКО · Бай-ин: 1 000 ₽ · Гарантия: 250 000 ₽",
-    './assets/schedule/banners/' + catalog.banners.square.wed[0]
-  ],
-  "thu": [
-    "Четверг\n18:00 МСК · MKO\nБай-ин: 300 ₽ · Гарантия: 100 000 ₽",
-    "square/thursday/thursday-1-info.jpg"
-  ],
-  "fri": [
-    "Пятница\n18:00 МСК · PKO\nБай-ин: 500 ₽ · Гарантия: 150 000 ₽",
-    "square/friday/friday-knockout-ram.jpg"
-  ],
-  "sat": [
-    "Суббота\n18:00 МСК · PKO\nБай-ин: 5 000 ₽ · Гарантия: 250 000 ₽",
-    "square/saturday/saturday-fast-track-1.jpg"
-  ],
-  "sun": [
-    "Воскресенье\n18:00 МСК · Волшебный пятак\nKO Progressive · Бай-ин: 5 000 ₽ · Гарантия: 500 000 ₽",
-    catalog.banners.square.sun[0]
-  ]
-};
-  const day = new Intl.DateTimeFormat('en-US', {weekday:'short',timeZone:'Europe/Moscow'}).format(new Date()).toLowerCase();
-  renderEvening(...programme[day]);
+  let day = new Intl.DateTimeFormat('en-US', {weekday:'short',timeZone:'Europe/Moscow'}).format(new Date()).toLowerCase();
+  renderEvening(catalog.evening[day]);
   async function load() {
     byId('desk-retry').hidden = true;
     try {
       const response = await fetch('./api/club-cabinet');
       if (!response.ok) throw Error();
       const data = await response.json();
-      const evening = data.rows.find(row => row.category === 'day' && row.today && /18[:.]00/.test(row.text));
-      const legacyWednesday = data.day === 'wed' && /18[:.]00[^\n]*(?:MKO|МКО|Боевой касарь)/i.test(evening?.text || '');
-      if (legacyWednesday) renderEvening(...programme.wed);
-      else if (data.day === 'sun') renderEvening(...programme.sun);
-      else renderEvening(evening?.text, data.banners.square[data.day]?.[0]);
+      if (catalog.evening[data.day] && data.day !== day) {
+        day = data.day;
+        byId('desk-day').value = day;
+        renderEvening(catalog.evening[day]);
+        if (byId('desk-gallery').childElementCount) renderGallery();
+      }
       byId('desk-status').textContent = '';
     } catch {
       byId('desk-status').textContent = 'Не удалось обновить расписание.';

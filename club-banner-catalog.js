@@ -10,7 +10,7 @@ const SCHEDULE_BANNERS = {
     mon: [...Array.from({ length: 4 }, (_, index) => `square/monday/monday-${index + 1}.jpg`), ...Array.from({ length: 7 }, (_, index) => `square/monday/monday-magic-${index + 1}.png`)],
     tue: Array.from({ length: 5 }, (_, index) => `square/tuesday/tuesday-${index + 1}.jpg`),
     wed: Array.from({ length: 9 }, (_, index) => `square/wednesday/pko-${index + 1}.jpg`),
-    thu: Array.from({ length: 6 }, (_, index) => `square/thursday/thursday-${index + 1}-info.jpg`),
+    thu: Array.from({ length: 5 }, (_, index) => `square/thursday/thursday-${index + 1}-info.jpg`),
     fri: ["ram", "press", "fuel", "saturn", "rocket", "fishing"].map(name => `square/friday/friday-knockout-${name}.jpg`),
     sat: Array.from({ length: 8 }, (_, index) => `square/saturday/saturday-fast-track-${index + 1}.jpg`),
     sun: ["sunday/progressive-poster.jpg"],
@@ -30,7 +30,20 @@ const SCHEDULE_BANNERS = {
   },
 };
 
-const catalog = { days: SCHEDULE_BANNER_DAYS, banners: SCHEDULE_BANNERS };
+const evening = {
+  mon: { title: 'Мэджик', buyIn: 500, guarantee: 200000 },
+  tue: { title: 'Турнир тракториста', buyIn: 300, guarantee: 150000 },
+  wed: { title: 'Боевой касарь', format: 'ПКО', buyIn: 1000, guarantee: 250000 },
+  thu: { title: 'Мэджик за 300 ₽', buyIn: 300, guarantee: 100000 },
+  fri: { title: 'Нокаут', buyIn: 500, guarantee: 200000 },
+  sat: { title: 'Фаст-трек', format: 'Прогрессивный нокаут', buyIn: 1000, guarantee: 150000 },
+  sun: { title: 'Волшебный пятак', format: 'KO Progressive', buyIn: 5000, guarantee: 500000 },
+};
+for (const [day, tournament] of Object.entries(evening)) {
+  tournament.time = '18:00 МСК';
+  tournament.banner = SCHEDULE_BANNERS.square[day][0];
+}
+const catalog = { days: SCHEDULE_BANNER_DAYS, banners: SCHEDULE_BANNERS, evening };
 if (typeof module !== 'undefined' && module.exports) module.exports = catalog;
 else window.poker21BannerCatalog = catalog;
 })();

@@ -144,7 +144,7 @@ test("команда /банеры распознаётся в общем чат
 
 
 test("пятница: новые баннеры нокаута в обоих форматах", async () => {
-  for (const [format, start, label, names] of [["square", 32, "Квадрат", ["ram", "press", "fuel", "saturn", "rocket", "fishing"]], ["story", 31, "Сторис", ["saturn", "fuel", "fishing", "rocket"]]]) {
+  for (const [format, start, label, names] of [["square", 31, "Квадрат", ["ram", "press", "fuel", "saturn", "rocket", "fishing"]], ["story", 31, "Сторис", ["saturn", "fuel", "fishing", "rocket"]]]) {
     for (let i = 1; i <= names.length; i++) {
       const view = scheduleBannerView(start + i - 1, format);
       assert.match(view.text, new RegExp(`Пятница</b> · ${i} из ${names.length} · ${label}$`));
@@ -167,7 +167,7 @@ test("пятница: новые баннеры нокаута в обоих ф�
 });
 
 test("суббота: баннеры Fast Track в обоих форматах", async () => {
-  for (const [format, start, count] of [["square", 38, 8], ["story", 35, 7]]) {
+  for (const [format, start, count] of [["square", 37, 8], ["story", 35, 7]]) {
     for (let i = 0; i < count; i++) {
       const view = scheduleBannerView(start + i, format);
       assert.match(view.text, new RegExp(`Суббота</b> · ${i + 1} из ${count}`));
@@ -206,7 +206,7 @@ test("лидерборд: свои баннеры, навигация и пер�
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
   const callbackPattern = source.match(/const scheduleBannersFormatCallback = .*?\.match\((\/.*?\/)\)/)[1];
   const formatRegex = new RegExp(callbackPattern.slice(1, -1));
-  for (const [format, start, count] of [["square", 47, 4], ["story", 43, 2]]) {
+  for (const [format, start, count] of [["square", 46, 4], ["story", 43, 2]]) {
     const entry = scheduleBannerView(1, format).inlineKeyboard.flat().find(b => b.text === "Лидерборд");
     assert.equal(entry.callback_data, `schedule:banners:${format}:${start}`);
     for (let i = 0; i < count; i++) {
@@ -238,7 +238,7 @@ test("воскресенье: главный турнир за 5к в обоих
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
   const callbackPattern = source.match(/const scheduleBannersFormatCallback = .*?\.match\((\/.*?\/)\)/)[1];
   const formatRegex = new RegExp(callbackPattern.slice(1, -1));
-  for (const [format, start, count] of [["square", 46, 1], ["story", 42, 1]]) {
+  for (const [format, start, count] of [["square", 45, 1], ["story", 42, 1]]) {
     const keyboard = scheduleBannerView(1, format).inlineKeyboard;
     const entry = keyboard.find(row => row[0].text === "✅ ПН").at(-1);
     assert.equal(entry.text, "ВСКР");
@@ -295,7 +295,7 @@ test("начальное открытие выбирает сегодняшни�
     assert.match(scheduleBannerView(scheduleBannerTodayPage(format, new Date("2026-10-07T12:00:00Z")), format).text, /Среда/);
     assert.match(scheduleBannerView(scheduleBannerTodayPage(format, new Date("2026-10-06T21:01:00Z")), format).text, /Среда/);
     assert.match(scheduleBannerView(scheduleBannerTodayPage(format, new Date("2026-10-06T20:59:00Z")), format).text, /Вторник/);
-    assert.equal(scheduleBannerTodayPage(format, new Date("2026-10-09T12:00:00Z")), format === "square" ? 32 : 31);
+    assert.equal(scheduleBannerTodayPage(format, new Date("2026-10-09T12:00:00Z")), 31);
   }
   const selection = scheduleBannerCallbackSelection(["schedule:banners"], null);
   assert.equal(selection.page, scheduleBannerTodayPage());
@@ -323,7 +323,7 @@ test("вся подборка отправляется альбомами выб
 test("хайхенд джекпот: кнопка, баннеры, смена формата и альбом", async () => {
   const { sendScheduleBannerDay } = require("../lib/api-handlers/telegram-report-webhook");
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
-  for (const [format, start] of [["square", 51], ["story", 45]]) {
+  for (const [format, start] of [["square", 50], ["story", 45]]) {
     const count = 5;
     const entry = scheduleBannerView(1, format).inlineKeyboard.flat().find(b => b.text === "Хайхенд джекпот");
     assert.equal(entry.callback_data, `schedule:banners:${format}:${start}`);
