@@ -49,3 +49,46 @@ test('today report separates matching amounts by time and links to their IDs',as
   assert.match(next.text,/06:00.*456/);
   assert.doesNotMatch(next.text,/05:47|05:48/);
 });
+
+test('club journal exposes the club’s recorded participants only to its owner',async()=>{
+  const path=require.resolve('../lib/club-team'),load=createRequire(path),module={exports:{}};
+  const state={clubs:{'1':{owner:'11',staff:['22'],names:{'22':'manager'}}}};
+  const date='2026-11-30T12:00:00Z';
+  const deal={id:'deal',status:'confirmed',amountCents:300000,confirmedAt:date,
+    owner:{id:'2',name:'Other club'},payer:{id:'1',name:'Our club'},
+    bookingActor:{id:'22'},paymentActor:{id:'11',username:'owner'},confirmationActor:{id:'33'}};
+  let includeActors;
+  vm.runInNewContext(fs.readFileSync(path,'utf8'),{module,Date,URLSearchParams,AbortSignal,process:{env:{POKER21_WITHDRAWALS_SYNC_KEY:'test'}},
+    fetch:async(_,req)=>{
+      includeActors=JSON.parse(req.body).includeActors;
+      return {ok:true,json:async()=>({credits:[{id:'credit',clubId:'1',amountCents:50000,confirmedAt:Date.parse(date),
+        ...(includeActors?{actors:{booking:{id:'tg_22'},confirmation:{id:'tg_33'}}}:{})}]})};
+    },
+    require:id=>{
+      if(id==='./api-auth')return {parseBody:req=>req.body,authRequired:(_,body)=>({
+        ok:true,identity:{id:new URLSearchParams(body.initData).get('id'),rawInitData:body.initData}
+      })};
+      if(id==='./redis')return {pipeline:async cmds=>cmds.map(([op])=>({result:op==='SCAN'?['0',['poker21:telegram-report:payment-details:deal']]:op==='MGET'?[JSON.stringify(deal)]:JSON.stringify(state)}))};
+      return load(id);
+    }});
+  async function history(id){
+    let result;
+    const res={setHeader(){},status(code){result={code};return this;},json(data){result={...result,...data};return this;}};
+    await module.exports.handler({method:'POST',headers:{'x-telegram-init-data':'auth_date='+Math.floor(Date.now()/1000)+'&id='+id},
+      body:{action:'transfer-history',clubId:'1'}},res);
+    return JSON.parse(JSON.stringify(result));
+  }
+  const owner=await history('11');
+  assert.equal(includeActors,true);
+  assert.equal(owner.canSeeActors,true);
+  assert.deepEqual(owner.rows.find(row=>row.id==='deal').actors,[
+    {id:'22',action:'Забронировал',role:'staff',label:'@manager'},
+    {id:'11',action:'Отметил оплату',role:'owner',label:'@owner'}
+  ]);
+  assert.deepEqual(owner.rows.find(row=>!row.id).actors,[{id:'22',action:'Забронировал',role:'staff',label:'@manager'}]);
+  const staff=await history('22');
+  assert.equal(includeActors,false);
+  assert.equal(staff.canSeeActors,undefined);
+  assert.ok(staff.rows.every(row=>row.actors===undefined));
+  assert.equal((await history('33')).code,403);
+});

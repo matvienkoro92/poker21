@@ -293,6 +293,8 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 #club-finance .club-metrics div {display:grid;gap:4px}
 #club-finance h3 {margin:0 0 10px}
 #club-finance .deal-journal-list {display:grid;gap:8px}
+#club-finance .deal-journal-filter {display:grid;gap:6px;margin:0 0 12px;color:var(--desk-secondary)}
+#club-finance .deal-journal-filter select {box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-entry);color:inherit;font:inherit}
 #club-finance .deal-entry {display:grid;gap:4px;padding:10px 12px;border:1px solid var(--desk-line);border-radius:10px;background:var(--desk-entry);overflow-wrap:anywhere}
 #club-finance .deal-journal-amount {font-size:18px;font-variant-numeric:tabular-nums}
 #club-finance .deal-entry small {color:var(--desk-secondary)}

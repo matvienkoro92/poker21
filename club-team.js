@@ -220,25 +220,51 @@
     if(finance.hidden)return;
     finance.textContent='Загружаем журнал операций…';
     try{
-      const {rows}=await api({action:'transfer-history',clubId});
+      const {rows,canSeeActors}=await api({action:'transfer-history',clubId});
       if(version!==historyRequest||active!==clubId||finance.hidden)return;
       finance.replaceChildren(node('h3','📋 Журнал операций'));
       const list=node('div','');list.className='deal-journal-list';
       const time=new Intl.DateTimeFormat('ru-RU',{
         timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',
       });
-      for(const r of rows){
-        const entry=node('article','');entry.className='deal-entry';
-        const signed=typeof r.takenByClub==='boolean';
-        const prefix=signed?(r.takenByClub?'🟢 +':'🔴 −'):'💳 ';
-        const amount=node('strong',prefix+money(r.amount,r.currency));
-        amount.className='deal-journal-amount';
-        const direction=signed?(r.takenByClub?'Оплачено за '+r.owner:'Получено от '+r.payer):r.payer+' → '+r.owner;
-        entry.append(amount,node('span',direction),node('small',time.format(new Date(r.at))+' МСК'));
-        if(r.canVoid)entry.append(button('Подробнее',()=>openHistoryDeal(r.id),'cancel-action'));
-        list.append(entry);
+      const renderRows=visible=>{
+        list.replaceChildren();
+        if(!visible.length)list.append(node('p',rows.length?'По этому фильтру сделок нет.':'Завершённых сделок пока нет.'));
+        for(const r of visible){
+          const entry=node('article','');entry.className='deal-entry';
+          const signed=typeof r.takenByClub==='boolean';
+          const prefix=signed?(r.takenByClub?'🟢 +':'🔴 −'):'💳 ';
+          const amount=node('strong',prefix+money(r.amount,r.currency));
+          amount.className='deal-journal-amount';
+          const direction=signed?(r.takenByClub?'Оплачено за '+r.owner:'Получено от '+r.payer):r.payer+' → '+r.owner;
+          entry.append(amount,node('span',direction),node('small',time.format(new Date(r.at))+' МСК'));
+          for(const actor of r.actors||[]){
+            const role=actor.role==='owner'?' (владелец)':actor.role==='staff'?' (администратор)':'';
+            entry.append(node('small',actor.action+' · '+actor.label+role));
+          }
+          if(r.canVoid)entry.append(button('Подробнее',()=>openHistoryDeal(r.id),'cancel-action'));
+          list.append(entry);
+        }
+      };
+      if(canSeeActors){
+        const filter=node('label','Участник сделки');filter.className='deal-journal-filter';
+        const select=node('select','');
+        select.append(new Option('Все сделки',''),new Option('Владелец','owner'),new Option('Все администраторы','staff'));
+        const people=new Map();
+        for(const row of rows){
+          for(const actor of row.actors||[]){
+            if(actor.role!=='owner'&&!people.has(actor.id))people.set(actor.id,actor.label);
+          }
+        }
+        for(const [id,label] of [...people].sort((a,b)=>a[1].localeCompare(b[1],'ru'))){
+          select.append(new Option(label,'person:'+id));
+        }
+        select.onchange=()=>renderRows(rows.filter(row=>!select.value||row.actors?.some(actor=>
+          actor.role===select.value||'person:'+actor.id===select.value)));
+        filter.append(select);finance.append(filter);
       }
-      finance.append(rows.length?list:node('p','Завершённых сделок пока нет.'));
+      renderRows(rows);
+      finance.append(list);
     }catch{
       if(version===historyRequest&&active===clubId&&!finance.hidden){
         finance.replaceChildren(node('h3','📋 Журнал операций'),node('p','Не удалось загрузить сделки.'));
