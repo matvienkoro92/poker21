@@ -14,7 +14,7 @@ test('cabinet settles a claim with a receipt, retry or cancellation using the au
     telegram:async(method,data)=>{reminders.push(data.chat_id);return {ok:true};},
     module:{exports:{}},scanRedisKeys:async()=>['a','b','c'].map(id=>'poker21:telegram-report:club-chat:'+id),
     isMainReportChat:()=>false,getPaymentDetails:async()=>structuredClone(item),
-    require:()=>require('../lib/cabinet-receipt'),cabinetReceiptKey:id=>id,
+    require:path=>require(path.replace('..','../lib')),cabinetReceiptKey:id=>id,
     drainFinancialOutbox:async()=>{},
     savePaymentDetails:async(next,_,receipt,event)=>{if(event)notice=event;item=next;if(receipt)file=receipt;},
     confirmRegisteredPayment:async next=>{settlements++;item={...next,status:'confirmed'};},
@@ -38,4 +38,40 @@ test('cabinet settles a claim with a receipt, retry or cancellation using the au
   await call('a','confirm');assert.equal(item.paymentActor.id,'222');assert.equal(item.paymentActor.username,'@manager_b');assert.equal(item.confirmationActor.id,'111');assert.equal(item.confirmationActor.username,'@manager_a');await assert.rejects(call('a','confirm'));
   await assert.rejects(call('b','remind'));assert.equal(settlements,1);
   item={...item,status:'claimed'};await call('b','cancel');assert.equal(item.status,'open');assert.equal(item.payer,undefined);
+});
+
+
+test('cabinet gives the phone to the booking club and hides it when the offer reopens',async()=>{
+  const phone='+79990000000';
+  const details=phone+'\nTest bank\nTest recipient';
+  const owner={id:'758417',chatId:'a',name:'Owner'};
+  const payer={id:'2',chatId:'b',name:'Payer'};
+  let item={id:'test',status:'open',owner,details,amountCents:100000};
+  let paused=true;
+  const ctx={
+    unionDirectory:{clubs:['a','b','c'].map(id=>({id,name:id}))},
+    cabinetAccountIds:async ids=>new Map([[ids[0],new Set(ids)]]),
+    listPaymentDetails:async()=>[item],
+    paymentDetailsStatusText:()=>'',placementAvailability:async()=>null,
+    redisPipeline:async cmds=>cmds.map(()=>({result:[0,0]})),
+    require:()=>()=>paused,module:{exports:{}}
+  };
+  const visible=source.slice(source.indexOf('function visiblePaymentDetails('),source.indexOf('async function allRequisiteItems('));
+  vm.runInNewContext(visible+source.slice(source.indexOf('module.exports.cabinetRequisites=')),ctx);
+  const list=async club=>(await ctx.module.exports.cabinetRequisites(club,'1',{action:'list',chatId:club})).items;
+  const [pausedOffer]=await list('b');
+  assert.equal(pausedOffer.bookingPaused,true);
+  assert.equal(pausedOffer.number,undefined);
+  assert.equal(pausedOffer.details,undefined);
+  assert.equal(pausedOffer.bank,'Test bank');
+  assert.equal((await list('a'))[0].number,phone);
+  paused=false;
+  assert.equal((await list('b'))[0].number,undefined);
+  item={...item,status:'claimed',payer};
+  const [booked]=await list('b');
+  assert.equal(booked.number,phone);
+  assert.equal(booked.details,details);
+  assert.equal((await list('c')).length,0);
+  item={...item,status:'open',payer:undefined};
+  assert.equal((await list('b'))[0].number,undefined);
 });
