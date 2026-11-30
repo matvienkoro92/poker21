@@ -1388,6 +1388,10 @@
       if(clubs.length===1)choice.hidden=true;
       const registry=await api({action:'list',clubId:active,bookingId:ownerBooking||undefined,chatId:selectedGroups.get(active)});
       const {groups,chatId}=registry;
+      const bookingFeedback=node('p','');
+      bookingFeedback.className='requisite-booking-feedback';
+      bookingFeedback.setAttribute('role','status');
+      bookingFeedback.hidden=true;
       if(groups.length>1){
         const selector=field('group','Группа клуба',groups.map(g=>({clubId:g.id,name:g.name.split(' · ')[0]})));
         const select=selector.lastChild;
@@ -1413,7 +1417,7 @@
       take.firstChild.append(takeLabel,takeHint);
       take.setAttribute('aria-expanded',String(!list.hidden));take.setAttribute('aria-controls',list.id);
       const place=button('Разместить',null);place.disabled=!chatId;place.setAttribute('aria-haspopup','dialog');
-      requisites.append(actions,list,clubActivity);actions.append(take,place);
+      requisites.append(actions,bookingFeedback,list,clubActivity);actions.append(take,place);
       void loadClubActivity();
       const pool=node('div',''),cards=node('div','');
       pool.className='requisite-actions request-pool-actions';
@@ -1545,10 +1549,18 @@
           total.firstChild.append(node('b',String(stats[key].count)));summary.append(total);
         }
         next.append(requisitesWarning(),summary);
+        const appendWithdrawalActions=(section,booking)=>{
+          const item='withdrawal:'+booking.id;
+          if(booking.hasReceipt)section.append(button('Посмотреть чек',()=>showReceipt(item,requested,chatId),'secondary'));
+          if(booking.canConfirm)section.append(button('Подтвердить поступление',()=>confirmDeal(
+            'Подтвердить получение '+rubles(booking.amountCents)+'?','Подтвердить','primary',
+            ()=>work({action:'confirm',item,clubId:requested,chatId})
+          ),'primary'));
+        };
         const selected=registry.selectedBooking;
         if(selected&&!items.some(x=>x.bookings?.some(b=>b.id===selected.id))){
           const history=node('article','');history.className='requisite-preview';history.dataset.booking=selected.id;
-          history.append(node('strong',(selected.clubName||selected.clubId)+' · '+rubles(selected.amountCents)),node('span',selected.stage));next.append(history);
+          history.append(node('strong',(selected.clubName||selected.clubId)+' · '+rubles(selected.amountCents)),node('span',selected.stage));appendWithdrawalActions(history,selected);next.append(history);
         }
         if(!selected&&!items.length&&!registry.withdrawalError)next.append(node('p','Заявок пока нет.'));
         if(registry.withdrawalError)next.append(node('p','Не удалось загрузить выводы из Депозитов.'),button('Обновить',()=>work({action:'status'})));
@@ -1592,6 +1604,7 @@
                 else timer.dataset.bookingEnd=booking.expiresAt;
                 section.append(timer);
               }
+              appendWithdrawalActions(section,booking);
               row.append(section);
             }
           }
@@ -1657,9 +1670,18 @@
               },'primary'),button('Не поступило',()=>work({action:'reject',item:x.id,clubId:requested,chatId}),'danger'));
             }
           }else if(!x.bookingPaused){
-            const take=takeCents=>work({action:'take',item:x.id,clubId:requested,chatId,takeCents},x);
+            const take=takeCents=>{
+              bookingFeedback.hidden=false;
+              bookingFeedback.textContent='Бронируем…';
+              return work({action:'take',item:x.id,clubId:requested,chatId,takeCents},x,bookingFeedback);
+            };
             const claim=button(canSplit?'Выбрать сумму':'Взять на '+rubles(Math.round(x.amount*100)),()=>canSplit?chooseBookingAmount(x,false,take):take(x.minimumCents?Math.round(x.amount*100):undefined));
-            claim.className='offer-claim';row.append(claim);
+            claim.className='offer-claim';
+            if(!chatId){
+              claim.disabled=true;
+              row.append(node('small',groups.length?'Выберите группу клуба для бронирования.':'У клуба нет привязанного счёта для бронирования.'));
+            }
+            row.append(claim);
           }
           if(registry.canDeleteRequisites&&!x.historyOnly)row.append(button('Удалить реквизиты',()=>{
             confirmDeal('Удалить реквизиты на '+x.amount.toLocaleString('ru-RU')+' ₽ из списка Poker21?'+(x.taker?' Заявка уже в работе. Удаление не подтверждает оплату.':''),'Удалить','danger',()=>work({action:'remove',item:x.id,clubId:requested,chatId}));
@@ -1924,7 +1946,7 @@
     try{return await new Promise(resolve=>app.requestWriteAccess(resolve));}
     catch{return false;}
   }
-  async function work(body,originalOffer){
+  async function work(body,originalOffer,bookingFeedback){
     if(busy)return;
     const registryAction=['resume','split','take','remove','cancel','paid','remind','recheck','reject','confirm'].includes(body.action);
     busy=true;if(!registryAction)box.inert=true;
@@ -1940,7 +1962,9 @@
       const writeAccess=body.action==='activate'?await inviteNotificationAccess(window.Telegram?.WebApp):null;
       if(registryAction){
         if(body.action==='take')bookedCardToShow={id:result.bookingId||body.item,clubId:body.clubId,chatId:body.chatId};
-        await refreshVisibleList?.(true,body.action==='confirm');
+        const latest=await refreshVisibleList?.(true,body.action==='confirm');
+        if(bookingFeedback)bookingFeedback.textContent=latest?.items.some(x=>x.id===(result.bookingId||body.item)&&x.taker)
+          ?'Реквизиты забронированы.':'Бронь сохранена. Реквизиты появятся в «Моих бронях» после обновления списка.';
         showNotice(body.action==='confirm'?'Сделка проведена':body.action==='recheck'?'Запрошена повторная проверка с прежним чеком.':body.action==='remind'?'Напоминание отправлено клубу.':'Готово.');
         return;
       }
@@ -1957,6 +1981,7 @@
       if(body.action==='activate')showNotice(writeAccess?'Ключ активирован. Бот может писать вам в личку.':'Ключ активирован. Чтобы получать оповещения, откройте Poker21 Assist и нажмите «Старт».');
       if(issuing)issuerStatus.textContent=body.action==='rename-club'?'Название клуба сохранено.':result.selectedClubId?(result.existing?'Клуб уже есть в списке и выбран.':'Клуб создан и выбран.') :body.action==='revoke'?'Доступ отозван.':'';
     }catch(e){if(issuing)issuerStatus.textContent=e.message;status.textContent=e.message;if(registryAction){
+      if(bookingFeedback)bookingFeedback.textContent=e.message;
       const latest=await refreshVisibleList?.(true);
       if(originalOffer&&e.status===409&&latest&&active===body.clubId){
         const group=originalOffer.offerGroup||originalOffer.id;
@@ -1965,7 +1990,7 @@
           const current=matches[0],total=Math.round(current.amount*100);
           const dialog=node('dialog','');dialog.className='placement-editor';
           dialog.setAttribute('aria-label','Сумма заявки изменилась');
-          const take=cents=>work({...body,item:current.id,takeCents:cents},current);
+          const take=cents=>work({...body,item:current.id,takeCents:cents},current,bookingFeedback);
           const all=button('Взять '+(current.amount<originalOffer.amount?'оставшиеся ':'')+rubles(total),()=>{dialog.close();take(total);},'primary');
           dialog.append(node('h3','Сумма заявки изменилась'),node('p','Сейчас доступно '+rubles(total)+'.'),all);
           if(current.minimumCents&&current.minimumCents<total)dialog.append(button('Выбрать сумму',()=>{dialog.close();chooseBookingAmount(current,false,take);},'secondary'));

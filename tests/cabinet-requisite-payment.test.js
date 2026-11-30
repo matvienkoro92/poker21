@@ -1,12 +1,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
+const {cabinetAccount}=require('../lib/club-ledger-account');
 const source=fs.readFileSync(require.resolve('../lib/api-handlers/telegram-report-webhook'),'utf8');
 test('cabinet settles a claim with a receipt, retry or cancellation using the authenticated group',async()=>{
   const binding=id=>({type:'club',clubId:id,club:id});
   let item={id:'test',status:'claimed',owner:{id:'a',chatId:'a'},payer:{id:'b',chatId:'b'},amountCents:100000};
   let notice,file,settlements=0;const reminders=[];
   const ctx={
+    cabinetAccount,
     unionDirectory:{clubs:['a','b','c'].map(id=>({id,name:id}))},
     cabinetAccountIds:async ids=>new Map([[ids[0],new Set(ids)]]),
     paymentDetailsKey:id=>id,originalPayment:{get:()=>JSON.stringify(item)},formatPaymentAmount:()=>'1000 ₽',
@@ -49,6 +51,7 @@ test('cabinet gives the phone to the booking club and hides it when the offer re
   let item={id:'test',status:'open',owner,details,amountCents:100000};
   let paused=true;
   const ctx={
+    cabinetAccount,
     unionDirectory:{clubs:['a','b','c'].map(id=>({id,name:id}))},
     cabinetAccountIds:async ids=>new Map([[ids[0],new Set(ids)]]),
     listPaymentDetails:async()=>[item],
@@ -74,4 +77,52 @@ test('cabinet gives the phone to the booking club and hides it when the offer re
   assert.equal((await list('c')).length,0);
   item={...item,status:'open',payer:undefined};
   assert.equal((await list('b'))[0].number,undefined);
+});
+
+
+test('legacy standalone requisites remain manageable from the one club account',async()=>{
+  const clubId='22705583094171',old='club-'+clubId,chat='-5130145400';
+  const record={id:'legacy',status:'open',amountCents:15000,details:'+79990000000\nБанк',
+    owner:{id:clubId,chatId:old,name:'Пентакле'}};
+  let removedFrom;
+  const ctx={cabinetAccount,module:{exports:{}},unionDirectory:{clubs:[{id:clubId,name:'Пентакле'}]},
+    cabinetAccountIds:async()=>new Map([[clubId,new Set([chat])]]),listPaymentDetails:async()=>[record],
+    getPaymentDetails:async()=>record,placementAvailability:async()=>null,paymentDetailsStatusText:()=>'',
+    removeOpenPayment:async(_,account)=>{removedFrom=account;return true;}
+  };
+  const visible=source.slice(source.indexOf('function visiblePaymentDetails('),source.indexOf('async function allRequisiteItems('));
+  vm.runInNewContext(visible+source.slice(source.indexOf('module.exports.cabinetRequisites=')),ctx);
+  const cabinet=ctx.module.exports.cabinetRequisites;
+  const result=await cabinet(clubId,'1',{action:'list',chatId:old});
+  assert.equal(result.chatId,chat);
+  assert.equal(result.groups.length,1);
+  assert.equal(result.items[0].mine,true);
+  assert.equal(result.items[0].number,'+79990000000');
+  await cabinet(clubId,'1',{action:'remove',item:'legacy',chatId:chat});
+  assert.equal(removedFrom,old);
+});
+
+test('taking and publishing use the only account for unified and ordinary clubs',async()=>{
+  const {unifiedClubAccounts}=require('../lib/club-ledger-account');
+  const accounts=new Map([...unifiedClubAccounts,['123','club-123'],['456','-777']]);
+  for(const [clubId,account] of accounts){
+    const taken=[],published=[];
+    const ctx={cabinetAccount,module:{exports:{}},require,
+      unionDirectory:{clubs:[{id:clubId,name:'Test club'}]},
+      cabinetAccountIds:async()=>new Map([[clubId,new Set([account])]]),
+      redisPipeline:async cmds=>cmds.map(()=>({result:1})),
+      getPaymentDetails:async()=>({owner:{type:'club',id:'2'}}),
+      takeRegisteredPayment:async(_,binding,chat)=>{taken.push([binding.clubId,chat]);return true;},
+      paymentEntity:binding=>({id:binding.clubId,type:'club'}),
+      parsePaymentDetailsCommand:()=>({action:'publish',amountCents:10000,currency:'rub',details:'Test details'}),
+      savePaymentWithinLimit:async item=>{published.push(item.owner.chatId);return {saved:true};},
+      markRequisitesChanged(){},broadcastPaymentDetailsNotification:async()=>{},
+    };
+    vm.runInNewContext(source.slice(source.indexOf('module.exports.cabinetRequisites=')),ctx);
+    const cabinet=ctx.module.exports.cabinetRequisites;
+    await cabinet(clubId,'1',{action:'take',item:'offer'});
+    await cabinet(clubId,'1',{action:'place',amount:'100',phone:'+79990000000',bank:'Bank',recipient:'Test',requestId:'c8078c49-9e53-46bb-8f98-68d69be87329'});
+    assert.deepEqual(taken,[[clubId,account]]);
+    assert.deepEqual(published,[account]);
+  }
 });

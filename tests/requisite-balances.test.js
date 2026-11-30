@@ -399,7 +399,7 @@ test('pulse menu shows the balance and a green requisites button at the bottom',
 });
 
 test('requisites count matches the visible registry', () => {
-  const context = vm.createContext({});
+  const context = vm.createContext({cabinetAccount:require('../lib/club-ledger-account').cabinetAccount});
   vm.runInContext(source.slice(source.indexOf('function visiblePaymentDetails('), source.indexOf('async function sendPaymentDetailsRegistry(')), context);
   const items = [
     { status: 'open', owner: { chatId: 'other' } },
