@@ -595,6 +595,20 @@
         const balances=node('div','');
         row.append(node('p',c.members.length?'Подключены: '+c.members.join(', '):'Сейчас никто не привязан'));
         if(c.invites.length)row.append(node('p','Ключ выдан: '+c.invites.join(', ')));
+        if(data.directory){
+          row.append(button('Добавить ключ',async()=>{
+            if(!data.directory.some(entry=>entry.clubId===c.clubId)){
+              try{data.directory=(await api({action:'status'})).directory;}
+              catch{feedback.textContent='Не удалось загрузить список клубов. Попробуйте ещё раз.';return;}
+              if(!data.directory?.some(entry=>entry.clubId===c.clubId)){feedback.textContent='Клуб недоступен для выдачи ключа.';return;}
+            }
+            issuedInvite=null;
+            issuerControls(data.directory,c.clubId);
+            issuer.open=true;
+            issuer.scrollIntoView({block:'start'});
+            issuerBody.querySelector('input[name="target"]')?.focus({preventScroll:true});
+          }));
+        }
         const creditForm=node('form',''),creditField=field('credit','Кредитный лимит клуба, ₽'),creditInput=creditField.lastChild;
         const feedback=node('small','');feedback.setAttribute('role','status');
         creditInput.value=c.creditCents==null?'':c.creditCents/100;
@@ -657,6 +671,7 @@
     }catch(e){contents.textContent=e.message;}
   };
   function issuerControls(directory,selected){
+    directory=[...directory].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
     issuerBody.replaceChildren();
     const club=field('clubId','Клуб',directory),select=club.lastChild;
     select.value=selected||directory[0]?.clubId;
@@ -694,10 +709,27 @@
     if(data.canRenameClub)picker.append(rename);
     picker.append(editor);
     let preferred=select.value;
-    search.oninput=()=>{
+    let refresh;
+    search.oninput=async()=>{
       const query=search.value.trim().toLocaleLowerCase('ru-RU');
-      const matches=directory.filter(c=>(c.name+' '+c.clubId).toLocaleLowerCase('ru-RU').includes(query));
-      select.replaceChildren(...matches.map(c=>new Option(c.custom?c.name:c.name+' · '+c.clubId,c.clubId)));
+      const matchesQuery=c=>(c.name+' '+c.clubId).toLocaleLowerCase('ru-RU').includes(query);
+      let matches=directory.filter(matchesQuery);
+      if(!matches.length&&query){
+        select.replaceChildren(new Option('Проверяем список клубов…',''));
+        draw();
+        try{
+          refresh??=api({action:'status'}).finally(()=>{refresh=null;});
+          const current=await refresh;
+          if(!search.isConnected||search.value.trim().toLocaleLowerCase('ru-RU')!==query)return;
+          directory=[...(current.directory||[])].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+          data.directory=current.directory;
+          matches=directory.filter(matchesQuery);
+        }catch{
+          if(search.value.trim().toLocaleLowerCase('ru-RU')===query)select.replaceChildren(new Option('Не удалось загрузить клубы',''));
+          return;
+        }
+      }
+      select.replaceChildren(...matches.map(c=>new Option(c.name+' · '+c.clubId,c.clubId)));
       if(matches.some(c=>c.clubId===preferred))select.value=preferred;
       else if(matches.length!==1)select.prepend(new Option(matches.length?'Выберите клуб':'Клуб не найден','',false,true));
       draw();
@@ -729,7 +761,7 @@
   function field(name,label,choices){
     const wrap=node('label',label),el=document.createElement(choices?'select':['details','comment'].includes(name)?'textarea':'input');
     el.name=name;el.required=true;
-    if(choices)for(const c of choices)el.add(new Option(c.custom?c.name:c.name+' · '+c.clubId,c.clubId));
+    if(choices)for(const c of choices)el.add(new Option(c.name+' · '+c.clubId,c.clubId));
     if(name==='target'){
       el.placeholder='@username';
       el.autocapitalize='none';
@@ -1142,7 +1174,8 @@
       range.textContent=(page*size+1)+'–'+Math.min((page+1)*size,rows.length)+' из '+rows.length;
     }
     select.onchange=()=>{page=0;search.value='';draw();};
-    search.oninput=()=>{page=0;draw();};
+    let refresh;
+    search.oninput=async()=>{page=0;draw();};
     panel.append(title,select,search,metric,list,nav);parent.append(panel);draw();
   }
   function showDashboard(d,parent,loadWeek) {
