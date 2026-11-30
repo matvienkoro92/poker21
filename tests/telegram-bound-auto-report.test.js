@@ -81,7 +81,7 @@ test("dry-run ничего не отправляет и точно показы�
   let mutations = 0;
   const pipeline = async (commands) => commands.map((command) => {
     if (command[0] === "SCAN") return { result: ["0", [key, "poker21:telegram-report:club-chat:-1004358331425"]] };
-    if (command[0] === "GET") return { result: JSON.stringify({ type: "union", leagueId: "854851", league: "Rbpoker", autoReport: true }) };
+    if (command[0] === "GET") return { result: JSON.stringify(command[1] === key ? { type: "union", leagueId: "854851", league: "Rbpoker", autoReport: true } : { type: "union", leagueId: "77777", league: "AQUARIUM", autoReport: true }) };
     mutations += 1;
     return { result: "OK" };
   });
@@ -97,7 +97,8 @@ test("dry-run ничего не отправляет и точно показы�
   assert.equal(res.body.dryRun, true);
   assert.equal(sends, 0);
   assert.equal(mutations, 0);
-  assert.equal(res.body.results.length, 1);
+  assert.equal(res.body.results.length, 2);
+  assert.equal(res.body.results.find(row => row.chatId === "-1004358331425").entityId, "77777");
   assert.deepEqual(res.body.results[0], {
     chatId: "-2001", ok: true, dryRun: true, type: "union", entityId: "854851", entity: "Rbpoker",
     startDate: report.startDate, endDate: report.endDate, method: "sendPhoto",
