@@ -1050,7 +1050,14 @@
     }
     function review(parsed){
       editor.replaceChildren();
-      for(const [key,label] of [['phone','Телефон'],['bank','Банк'],['recipient','Имя получателя'],['amount','Сумма, ₽']]){
+      const methodLabel=node('label','Способ перевода');
+      const method=document.createElement('select');
+      method.add(new Option('Телефон','phone'));
+      method.add(new Option('Номер карты','card'));
+      method.value=parsed.card&&!parsed.phone?'card':'phone';
+      methodLabel.append(method);
+      editor.append(methodLabel);
+      for(const [key,label] of [['phone','Телефон'],['card','Номер карты'],['bank','Банк'],['recipient','Имя получателя'],['amount','Сумма, ₽']]){
         const wrap=field(key,label),input=wrap.lastChild;
         if(key==='amount'){input.min='1000';input.step='0.01';input.max='30000';input.value=parsed.amount?parsed.amount/100:'';}
         else input.value=parsed[key]||'';
@@ -1059,6 +1066,11 @@
           input.autocomplete='tel';
           input.placeholder='+7 (999) 123-45-67';
           attachPhoneMask(input);
+        }
+        if(key==='card'){
+          input.inputMode='numeric';
+          input.placeholder='0000 0000 0000 0000';
+          input.autocomplete='off';
         }
         editor.append(wrap);
         if(key==='bank'){
@@ -1107,13 +1119,21 @@
         }
         amount.setCustomValidity(amountError);
         minimum.setCustomValidity(minimum.validity.rangeOverflow?'Минимальная сумма части не может превышать сумму заявки.':'');
-        phone.setCustomValidity(parser.phoneError(phone.value));
+        for(const key of ['phone','card']){
+          const input=editor.elements[key];
+          input.disabled=method.value!==key;
+          input.parentElement.hidden=input.disabled;
+        }
+        const card=editor.elements.card;
+        phone.setCustomValidity(phone.disabled?'':parser.phoneError(phone.value));
+        card.setCustomValidity(card.disabled||!card.value||/^\d{16,19}$/.test(card.value.replace(/[ -]/g,''))?'':'Введите от 16 до 19 цифр номера карты.');
         for(const input of [bank,recipient]){
           input.setCustomValidity(input.value&&!input.value.trim()?'Заполните поле.':input.value.includes('|')?'Уберите символ |.':'');
         }
-        const details=[parser.normalizePhone(phone.value),bank.value.trim(),recipient.value.trim()].join('\n');
-        if(details.length>500)recipient.setCustomValidity('Телефон, банк и имя вместе должны занимать не более 500 символов.');
+        const details=[method.value==='card'?card.value.replace(/[ -]/g,''):parser.normalizePhone(phone.value),bank.value.trim(),recipient.value.trim()].join('\n');
+        if(details.length>500)recipient.setCustomValidity('Номер, банк и имя вместе должны занимать не более 500 символов.');
       };
+      method.onchange=validate;
       editor.oninput=validate;
       validate();
       editor.onsubmit=async e=>{
@@ -1121,8 +1141,8 @@
         const values=Object.fromEntries(new FormData(editor));
         values.minimumCents=minimum.value?window.pokerDepositParser.money(minimum.value):0;
         delete values.splitMinimum;
-        values.phone=window.pokerDepositParser.normalizePhone(values.phone);
-        if(!values.phone){error.textContent='Проверьте телефон получателя.';return;}
+        if(method.value==='card')values.card=values.card.replace(/[ -]/g,'');
+        else values.phone=window.pokerDepositParser.normalizePhone(values.phone);
         editor.inert=true;close.disabled=true;
         dialog.oncancel=e=>e.preventDefault();
         try{await api({action:'place',clubId,chatId,requestId,...values});}
