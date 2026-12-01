@@ -1446,6 +1446,7 @@
         dialog.setAttribute('aria-label','Закреплённые клубы');
         referralBalance(dialog,{referral:referralData});
         if(!referralData.children?.length)dialog.append(node('p','Закреплённых клубов пока нет.'));
+        dialog.append(node('p','Чтобы подключить клуб, скиньте мне логин того, кого подключаете, чтобы я создал ключ на его аккаунт и настроил процент и лимит.'));
         dialog.append(button('Закрыть',()=>dialog.close()));
         dialog.onclose=()=>dialog.remove();box.append(dialog);dialog.showModal();
       }):node('div','');
