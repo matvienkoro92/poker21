@@ -616,11 +616,11 @@
         save.disabled=!changes().length;
         save.textContent='Сохранить · выбрано '+controls.filter(item=>item.check.checked).length;
       }
-      for(const club of clubs.filter(c=>c.clubId!==parent)){
+      for(const club of clubs.filter(c=>c.clubId!==parent&&(!c.rule?.parent||c.rule.parent===parent))){
         const item=node('div',''),label=node('label',''),check=node('input','');
         check.type='checkbox';check.checked=club.rule?.parent===parent;
-        const text=node('span',''),other=clubs.find(c=>c.clubId===club.rule?.parent&&c.clubId!==parent);
-        text.append(node('strong',club.name),node('small','Комиссия '+(club.takingFeeBps??100)/100+'%'+(other?' · Закреплён за '+other.name:'')));
+        const text=node('span','');
+        text.append(node('strong',club.name),node('small','Комиссия '+(club.takingFeeBps??100)/100+'%'));
         label.className='referral-choice';label.append(check,text);
         const field=node('label','Главному клубу, %'),rate=node('input','');
         field.className='referral-rate';rate.type='number';rate.min='0';rate.max='100';rate.step='0.01';rate.required=true;
