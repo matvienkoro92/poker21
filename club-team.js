@@ -587,6 +587,7 @@
   function referralTabs(container,clubs){
     const tabs=node('div',''),list=node('div',''),settings=node('div','');
     const all=node('button','Клубы'),refs=node('button','Рефералы');
+    tabs.className='club-referral-tabs';
     tabs.append(all,refs);container.append(tabs,list,settings);
     const switchTab=active=>{
       list.hidden=active;settings.hidden=!active;
@@ -599,28 +600,44 @@
     settings.append(node('h4','Главный клуб'),select,rows);
     function draw(){
       const parent=select.value;
-      rows.replaceChildren();
-      for(const c of clubs.filter(c=>c.clubId!==parent)){
-        const line=node('form',''),label=node('label',c.name),check=node('input','');
-        check.type='checkbox';check.checked=c.rule?.parent===parent;
-        label.prepend(check);
-        const rate=node('input','');rate.type='number';rate.min='0';rate.max='100';rate.step='0.01';
-        rate.value=check.checked?String(c.rule.bp/100):'0';rate.disabled=!check.checked;
-        const other=clubs.find(x=>x.clubId===c.rule?.parent&&x.clubId!==parent);
-        const info=node('small',('Комиссия клуба '+c.takingFeeBps/100+'%')+(other?' · Закреплён за '+other.name:''));
-        const field=node('label','Главному клубу, % от суммы ');field.append(rate);
-        const save=node('button','Сохранить'),status=node('small','');status.setAttribute('role','status');
-        save.disabled=true;
-        check.onchange=rate.oninput=()=>{rate.disabled=!check.checked;save.disabled=!check.checked&&c.rule?.parent!==parent;};
-        line.append(label,info,field,save,status);rows.append(line);
-        line.onsubmit=async e=>{
-          e.preventDefault();save.disabled=true;
-          try{
-            const result=await api({action:'edit-referral',clubId:c.clubId,parent:check.checked?parent:'',percent:rate.value,previous:c.rule?.at||''});
-            c.rule=result.rule;info.textContent=('Комиссия клуба '+c.takingFeeBps/100+'%');status.textContent='Сохранено';
-          }catch(error){status.textContent=error.message;save.disabled=false;}
-        };
+      const form=node('form',''),choices=node('div',''),save=node('button','Сохранить'),status=node('small','');
+      choices.className='referral-choices';status.setAttribute('role','status');
+      const controls=[];
+      function changes(){
+        return controls.filter(({club,check,rate})=>{
+          const linked=club.rule?.parent===parent;
+          return check.checked!==linked || (linked && Math.round(Number(rate.value)*100)!==club.rule.bp);
+        }).map(({club,check,rate})=>({clubId:club.clubId,parent:check.checked?parent:'',
+          percent:rate.value,previous:club.rule?.at||''}));
       }
+      function refresh(){
+        save.disabled=!changes().length;
+        save.textContent='Сохранить · выбрано '+controls.filter(item=>item.check.checked).length;
+      }
+      for(const club of clubs.filter(c=>c.clubId!==parent)){
+        const item=node('div',''),label=node('label',''),check=node('input','');
+        check.type='checkbox';check.checked=club.rule?.parent===parent;
+        const text=node('span',''),other=clubs.find(c=>c.clubId===club.rule?.parent&&c.clubId!==parent);
+        text.append(node('strong',club.name),node('small','Комиссия '+(club.takingFeeBps??100)/100+'%'+(other?' · Закреплён за '+other.name:'')));
+        label.className='referral-choice';label.append(check,text);
+        const field=node('label','Главному клубу, %'),rate=node('input','');
+        field.className='referral-rate';rate.type='number';rate.min='0';rate.max='100';rate.step='0.01';rate.required=true;
+        rate.value=String(check.checked?club.rule.bp/100:0);field.append(rate);
+        const toggle=()=>{field.hidden=!check.checked;rate.disabled=!check.checked;};
+        toggle();check.onchange=()=>{toggle();status.textContent='';refresh();};rate.oninput=refresh;
+        controls.push({club,check,rate});item.append(label,field);choices.append(item);
+      }
+      form.append(choices,save,status);rows.replaceChildren(form);refresh();
+      form.onsubmit=async event=>{
+        event.preventDefault();const edits=changes();if(!edits.length)return;
+        form.inert=true;select.disabled=true;
+        try{
+          const {rules}=await api({action:'edit-referrals',edits});
+          for(const {clubId,rule} of rules)clubs.find(c=>c.clubId===clubId).rule=rule;
+          draw();rows.querySelector('[role=status]').textContent='Сохранено';
+        }catch(error){status.textContent=error.message;}
+        finally{select.disabled=false;form.inert=false;}
+      };
     }
     select.onchange=draw;draw();return list;
   }
@@ -1421,13 +1438,28 @@
       if(destination)destination.append(dashboard);
       else panel.after(dashboard);
       if(c.role==='owner')dashboard.textContent='Загружаем статистику…';
-      const referralPanel=node('div','');
+      let referralData=null;
+      const refSum=node('strong','…'),canInspect=c.role==='owner';
+      const refLine=canInspect?button('',()=>{
+        if(!referralData)return;
+        const dialog=node('dialog','');dialog.className='placement-editor deal-confirm';
+        dialog.setAttribute('aria-label','Закреплённые клубы');
+        referralBalance(dialog,{referral:referralData});
+        if(!referralData.children?.length)dialog.append(node('p','Закреплённых клубов пока нет.'));
+        dialog.append(button('Закрыть',()=>dialog.close()));
+        dialog.onclose=()=>dialog.remove();box.append(dialog);dialog.showModal();
+      }):node('div','');
+      refLine.className='club-ref-balance';
+      refLine.append(node('span','Реф баланс:'),refSum);
+      if(canInspect){refLine.setAttribute('aria-haspopup','dialog');refLine.disabled=true;}
+      headerBalance.append(refLine);
       let balanceVersion=0,paymentBalance=null;
       let renderActivity=()=>{};
       const updateBalances=()=>{const version=++balanceVersion;return api({action:'balances',clubId:requested}).then(result=>{
         if(version!==balanceVersion||!dashboard.isConnected || active!==requested)return;
-        referralPanel.replaceChildren();
-        referralBalance(referralPanel,{referral:result.referral});
+        referralData=result.referral;
+        refSum.replaceChildren(referralData?currentBalance(referralData.rub,referralData.usd):'Недоступен');
+        if(canInspect)refLine.disabled=!referralData;
         const accounts=result.accounts||[];
         const total=k=>accounts.reduce((n,a)=>n+(a[k] ?? 0),0);
         mainSum.replaceChildren(result.balanceError?'Недоступен':accounts.length ? currentBalance(total('rub'),total('usd')) : '—');
@@ -1437,7 +1469,8 @@
 
       }).catch(()=>{
         if(version!==balanceVersion||!dashboard.isConnected || active!==requested)return;
-        mainSum.textContent=paymentSum.textContent='Недоступен';
+        referralData=null;if(canInspect)refLine.disabled=true;
+        refSum.textContent=mainSum.textContent=paymentSum.textContent='Недоступен';
         paymentBalance=null;
         renderActivity();
 
@@ -1468,7 +1501,7 @@
       const activityActions=node('div','');
       activityActions.className='own-club-activity-actions';
       activityActions.append(journalButton,activityPeriod);
-      clubActivity.append(activityContent,referralPanel,activityActions,finance);
+      clubActivity.append(activityContent,activityActions,finance);
       let activityRequestedAt=0,activityVersion=0,activityResult;
       renderActivity=()=>{
         if(!activityResult||!clubActivity.isConnected)return;

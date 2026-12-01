@@ -740,3 +740,26 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 #desk-team .requisite-toolbar [aria-controls="club-requisite-list"]::after {
   width:9px;height:9px;border-width:0 3px 3px 0;color:var(--desk-edge);flex:none;
 }
+
+.club-referral-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.club-referral-tabs button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px #90dba3;
+}
+
+.referral-choices > div {border-bottom:1px solid #405148}
+.club-issuer .referral-choice,.club-issuer .referral-rate {display:flex;align-items:center;gap:10px;margin:0;padding:8px 2px}
+.club-issuer .referral-choice {min-height:44px;cursor:pointer}
+.club-issuer .referral-choice input {width:20px;height:20px;min-height:20px;flex:none;padding:0;accent-color:#88d79c}
+.referral-choice span {display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.referral-choice small {color:#b7c8bb}
+.club-issuer .referral-rate {justify-content:space-between;padding:0 2px 8px 32px}
+.club-issuer .referral-rate input {width:72px}
+.club-issuer .referral-rate[hidden] {display:none}
+
+.club-header-balance .club-ref-balance {display:flex;justify-content:flex-end;align-items:baseline;flex-wrap:wrap;gap:0 4px;background:none;color:inherit;font:inherit;font-size:12px;border:0;padding:4px 0;margin:0;text-align:right}
+button.club-ref-balance {cursor:pointer}
+button.club-ref-balance span:first-child {text-decoration:underline;text-underline-offset:3px}
