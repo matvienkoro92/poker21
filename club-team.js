@@ -692,7 +692,8 @@
         row.firstChild.append(emblem,identity,total);
         const balances=node('div','');
         row.append(node('p',c.members.length?'Подключены: '+c.members.join(', '):'Сейчас никто не привязан'));
-        if(c.invites.length)row.append(node('p','Ключ выдан: '+c.invites.join(', ')));
+        const keys=node('div','');row.append(keys);
+        if(c.invites.length)keys.append(node('p','Ключ выдан: '+c.invites.join(', ')));
         if(data.directory){
           row.append(button('Добавить ключ',async()=>{
             if(!data.directory.some(entry=>entry.clubId===c.clubId)){
@@ -732,6 +733,17 @@
           try{
             const d=await api({action:'issued-balances',clubId:c.clubId});
             balances.replaceChildren();
+            if(d.inviteKeys){
+              keys.replaceChildren();
+              for(const invite of d.inviteKeys){
+                keys.append(node('p','Ключ выдан: '+invite.target));
+                if(invite.key){
+                  const input=node('input','');input.readOnly=true;input.value=invite.key;
+                  input.setAttribute('aria-label','Ключ для '+invite.target);input.onclick=()=>input.select();
+                  keys.append(input);
+                }else keys.append(node('small','Этот ключ нельзя посмотреть повторно. Новый можно выдать через «Добавить ключ».'));
+              }
+            }
             referralBalance(balances,d);
             if(d.balanceError||!d.accounts.length)balances.append(node('p',d.balanceError?'Баланс временно недоступен.':'Нет привязанного счёта.'));
             d.accounts.forEach((a,i)=>{
