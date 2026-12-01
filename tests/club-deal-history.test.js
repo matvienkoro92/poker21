@@ -68,7 +68,16 @@ test('club journal exposes the club’s recorded participants only to its owner'
       if(id==='./api-auth')return {parseBody:req=>req.body,authRequired:(_,body)=>({
         ok:true,identity:{id:new URLSearchParams(body.initData).get('id'),rawInitData:body.initData}
       })};
-      if(id==='./redis')return {pipeline:async cmds=>cmds.map(([op])=>({result:op==='SCAN'?['0',['poker21:telegram-report:payment-details:deal']]:op==='MGET'?[JSON.stringify(deal)]:JSON.stringify(state)}))};
+      if(id==='./redis')return {pipeline:async cmds=>cmds.map(([op,key])=>{
+        if(op==='SCAN')return {result:['0',['poker21:telegram-report:payment-details:deal']]};
+        if(op==='MGET')return {result:[JSON.stringify(deal)]};
+        if(op==='LRANGE'){
+          assert.equal(key,'poker21:club-referrals:1:history');
+          return {result:[JSON.stringify({child:'2',credit:6000,currency:'rub',at:date})]};
+        }
+        assert.equal(op,'GET');
+        return {result:JSON.stringify(state)};
+      })};
       return load(id);
     }});
   async function history(id){
@@ -81,6 +90,7 @@ test('club journal exposes the club’s recorded participants only to its owner'
   const owner=await history('11');
   assert.equal(includeActors,true);
   assert.equal(owner.canSeeActors,true);
+  assert.deepEqual(owner.rows.find(row=>row.referral),{at:date,referral:'2',amount:6000,currency:'RUB'});
   assert.deepEqual(owner.rows.find(row=>row.id==='deal').actors,[
     {id:'22',action:'Забронировал',role:'staff',label:'@manager'},
     {id:'11',action:'Отметил оплату',role:'owner',label:'@owner'}
@@ -89,6 +99,7 @@ test('club journal exposes the club’s recorded participants only to its owner'
   const staff=await history('22');
   assert.equal(includeActors,false);
   assert.equal(staff.canSeeActors,undefined);
+  assert.ok(staff.rows.every(row=>!row.referral));
   assert.ok(staff.rows.every(row=>row.actors===undefined));
   assert.equal((await history('33')).code,403);
 });
