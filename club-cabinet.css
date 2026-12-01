@@ -653,6 +653,7 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-table thead th {position:sticky;top:0;background:#24372c;color:#c5dace;font-size:clamp(10px,3vw,12px);font-weight:650}
 .connected-clubs-table thead small {display:block;margin-top:2px;font-size:.85em;font-weight:500}
 .connected-clubs-table th:first-child {width:34%;text-align:left;overflow-wrap:anywhere}
+.connected-club-contact {display:block;margin-top:4px;color:#c3edb8;font-size:.85em;font-weight:500;overflow-wrap:anywhere}
 .connected-clubs-table tbody :is(th,td) {border-top:1px solid var(--rule)}
 .connected-clubs-table tbody tr:nth-child(even) {background:#fff1}
 .connected-clubs-table td {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

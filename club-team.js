@@ -105,6 +105,14 @@
     function addClubRow(row,name,stats){
       const club=node('th',name);
       club.scope='row';row.append(club);
+      for(const {id,username} of stats?.contacts||[]){
+        const link=node('a',username||'ID '+id);
+        link.className='connected-club-contact';
+        link.href=username?'https://t.me/'+username.slice(1):'tg://user?id='+id;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        club.append(link);
+      }
       addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
       addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
       if(completedOnly?paymentBalance:stats?.placedCompletedCents&&stats?.takenCompletedCents){
