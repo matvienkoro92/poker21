@@ -598,9 +598,11 @@
     select.setAttribute('aria-label','Главный клуб');
     for(const c of clubs)select.add(new Option(c.name,c.clubId));
     settings.append(node('h4','Главный клуб'),select,rows);
-    function draw(){
+    function draw(savedClubId){
       const parent=select.value;
       const form=node('form',''),choices=node('div',''),save=node('button','Сохранить'),status=node('small','');
+      const actions=node('div','');actions.append(save,status);
+      let lastEdited=savedClubId;
       choices.className='referral-choices';status.setAttribute('role','status');
       const controls=[];
       function changes(){
@@ -624,17 +626,21 @@
         field.className='referral-rate';rate.type='number';rate.min='0';rate.max='100';rate.step='0.01';rate.required=true;
         rate.value=String(check.checked?club.rule.bp/100:0);field.append(rate);
         const toggle=()=>{field.hidden=!check.checked;rate.disabled=!check.checked;};
-        toggle();check.onchange=()=>{toggle();status.textContent='';refresh();};rate.oninput=refresh;
+        function edited(){
+          lastEdited=club.clubId;item.append(actions);status.textContent='';refresh();
+        }
+        toggle();check.onchange=()=>{toggle();edited();};rate.oninput=edited;
         controls.push({club,check,rate});item.append(label,field);choices.append(item);
+        if(savedClubId===club.clubId)item.append(actions);
       }
-      form.append(choices,save,status);rows.replaceChildren(form);refresh();
+      form.append(choices);if(!actions.parentNode)form.append(actions);rows.replaceChildren(form);refresh();
       form.onsubmit=async event=>{
         event.preventDefault();const edits=changes();if(!edits.length)return;
         form.inert=true;select.disabled=true;
         try{
           const {rules}=await api({action:'edit-referrals',edits});
           for(const {clubId,rule} of rules)clubs.find(c=>c.clubId===clubId).rule=rule;
-          draw();rows.querySelector('[role=status]').textContent='Сохранено';
+          draw(lastEdited);rows.querySelector('[role=status]').textContent='Сохранено';
         }catch(error){status.textContent=error.message;}
         finally{select.disabled=false;form.inert=false;}
       };
