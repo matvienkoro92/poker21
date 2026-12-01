@@ -118,7 +118,11 @@
         app.dispatchEvent(new CustomEvent('cabinet-view',{detail:name}));
       }
       for (const tab of tabs) tab.onclick = () => selectTab(tab.dataset.viewTarget);
-      selectTab('home');
+      if (launch === 'banners') {
+        app.querySelector('[data-desk-open="desk-banners"]').click();
+      } else {
+        selectTab('home');
+      }
     </script>
   </body>
 </html>

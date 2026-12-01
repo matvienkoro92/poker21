@@ -32,7 +32,7 @@ const SCHEDULE_BANNERS = {
 
 const evening = {
   mon: { title: 'Мэджик', buyIn: 500, guarantee: 200000 },
-  tue: { title: 'Турнир тракториста', buyIn: 300, guarantee: 150000 },
+  tue: { title: 'Турнир тракториста', buyIn: 300, guarantee: 150000, rebuy: 300, addon: 500, comboMinimum: 'каре' },
   wed: { title: 'Боевой касарь', format: 'ПКО', buyIn: 1000, guarantee: 250000 },
   thu: { title: 'Мэджик за 300 ₽', buyIn: 300, guarantee: 100000 },
   fri: { title: 'Нокаут', buyIn: 500, guarantee: 200000 },
