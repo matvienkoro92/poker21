@@ -1834,11 +1834,7 @@
               },'primary'),button('Не поступило',()=>work({action:'reject',item:x.id,clubId:requested,chatId}),'danger'));
             }
           }else if(!x.bookingPaused){
-            const take=takeCents=>{
-              bookingFeedback.hidden=false;
-              bookingFeedback.textContent='Бронируем…';
-              return work({action:'take',item:x.id,clubId:requested,chatId,takeCents},x,bookingFeedback);
-            };
+            const take=takeCents=>work({action:'take',item:x.id,clubId:requested,chatId,takeCents},x,bookingFeedback,claim);
             const claim=button(canSplit?'Выбрать сумму':'Взять на '+rubles(Math.round(x.amount*100)),()=>canSplit?chooseBookingAmount(x,false,take):take(x.minimumCents?Math.round(x.amount*100):undefined));
             claim.className='offer-claim';
             if(!chatId){
@@ -2110,8 +2106,21 @@
     try{return await new Promise(resolve=>app.requestWriteAccess(resolve));}
     catch{return false;}
   }
-  async function work(body,originalOffer,bookingFeedback){
+  async function work(body,originalOffer,bookingFeedback,claimButton){
     if(busy)return;
+    const claimLabel=claimButton?.textContent;
+    const claimWasDisabled=claimButton?.disabled;
+    if(body.action==='take'){
+      if(claimButton){
+        claimButton.disabled=true;
+        claimButton.textContent='Бронируем…';
+        claimButton.setAttribute('aria-busy','true');
+      }
+      if(bookingFeedback){
+        bookingFeedback.hidden=false;
+        bookingFeedback.textContent='Бронируем…';
+      }
+    }
     const registryAction=['resume','split','take','remove','cancel','paid','remind','recheck','reject','confirm'].includes(body.action);
     busy=true;if(!registryAction)box.inert=true;
     box.querySelector('[data-status-retry]')?.remove();
@@ -2174,7 +2183,14 @@
         box.append(retry);
       }
     }
-    finally{busy=false;box.inert=false;issuerBody.inert=false;}
+    finally{
+      if(claimButton){
+        claimButton.textContent=claimLabel;
+        claimButton.disabled=claimWasDisabled;
+        claimButton.removeAttribute('aria-busy');
+      }
+      busy=false;box.inert=false;issuerBody.inert=false;
+    }
   }
   function openPanel(){if(panel.open && !data)work({action:'status'});}
   const refreshList=()=>{
