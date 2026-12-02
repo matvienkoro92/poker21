@@ -999,7 +999,7 @@
         const dialog=node('dialog','');dialog.className='placement-editor';
         const label=node('label',numberOnly?'Выделите и скопируйте номер':'Выделите и скопируйте реквизиты');
         const area=node('textarea','');area.value=text;area.readOnly=true;area.rows=text.split('\n').length;
-        label.append(area);dialog.append(label,button('Закрыть',()=>dialog.close(),'secondary'));
+        label.append(area);dialog.append(title,formats,label,button('Закрыть',()=>dialog.close(),'secondary'));
         dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
         area.focus();area.select();
       }
@@ -1912,8 +1912,7 @@
             if(x.canSendReceipt||x.canMarkPaid){
               const actions=node('div','');actions.className='booking-actions';
               if(x.canRecheck)actions.append(button('Попросить проверить ещё раз',()=>work({action:'recheck',item:x.id,clubId:requested,chatId}),'primary'));
-              const send=button(x.canRecheck?'Отправить новый чек':'Отправить чек',()=>payWithReceipt(x.id,requested,chatId));
-              send.dataset.originalLabel=send.textContent;send.dataset.receiptSend='';send.className=x.canRecheck?'deal-secondary':'booking-send';actions.append(send);
+              actions.append(receiptControl(x.id,requested,chatId,x.canRecheck?'Отправить новый чек':'Отправить чек'));
               if(x.canMarkPaid)actions.append(button('Отметить оплату без чека',()=>work({action:'paid',item:x.id,clubId:requested,chatId})));
               if(x.canExtend)actions.append(button('Продлить'+bookingDeadline(Number(x.expiresAt)+3600000),()=>work({action:'extend',item:x.id,clubId:requested,chatId})));
               const cancel=button('Отменить бронь',()=>work({action:'cancel',item:x.id,clubId:requested,chatId}));
@@ -2152,7 +2151,12 @@
     if(send&&state?.pending)send.textContent='Отправка чека…';
     else if(send&&send.dataset.originalLabel)send.textContent=send.dataset.originalLabel;
   }
-  function payWithReceipt(item,clubId,chatId){
+  function receiptControl(item,clubId,chatId,caption){
+    const control=node('label','');
+    control.className='booking-receipt-control';
+    const text=node('span',caption);
+    text.dataset.receiptSend='';
+    text.dataset.originalLabel=caption;
     const picker=document.createElement('input');
     picker.type='file';
     picker.accept='image/jpeg,image/png,application/pdf';
@@ -2162,16 +2166,11 @@
       const row=document.querySelector('#club-requisite-list article[data-id="'+CSS.escape(item)+'"]');
       if(row)renderReceiptFeedback(row,state);
     };
-    const dialog=document.createElement('dialog');
-    const label=node('label','Выберите чек ');
-    label.append(picker);
-    dialog.append(label,button('Закрыть',()=>dialog.close(),'secondary'));
-    document.body.append(dialog);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    picker.oncancel=()=>dialog.close();
+    picker.setAttribute('aria-label',caption);
+    control.append(text,picker);
     picker.onchange=async()=>{
       const file=picker.files[0];
-      dialog.close();
+      picker.value='';
       if(!file||receiptFeedback.get(item)?.pending)return;
       if(file.size>2097152){
         const size=(Math.ceil(file.size*100/1048576)/100).toLocaleString('ru-RU');
@@ -2197,9 +2196,7 @@
         try{await refreshVisibleList?.(true);}finally{busy=false;}
       }
     };
-    dialog.showModal();
-    // Keep the native control available if the WebView ignores a scripted click.
-    try{picker.click();}catch{picker.focus();}
+    return control;
   }
   let checkedWriteAccessOnEntry=false;
   async function inviteNotificationAccess(app){
