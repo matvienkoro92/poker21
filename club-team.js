@@ -498,19 +498,34 @@
   for(const [key,name] of Object.entries({rub:'Основной · ₽',usd:'Основной · $',paymentRub:'Реквизиты · ₽',paymentUsd:'Реквизиты · $'}))ledger.add(new Option(name,key));
   function transferField(caption,field){const label=node('label',caption);label.append(field);return label;}
   const transferStatus=node('p','');transferStatus.setAttribute('role','status');
+  const rate=node('input',''),quote=node('p','');
+  rate.inputMode='decimal';rate.required=true;
+  const showQuote=()=>{
+    const cents=Math.round(Number(sum.value.replace(',','.'))*100);
+    const bps=Math.round(Number(rate.value.replace(',','.'))*100);
+    quote.textContent='';
+    if(!/^\d+(?:[.,]\d{1,2})?$/.test(sum.value)||!/^\d+(?:[.,]\d{1,2})?$/.test(rate.value)||bps>10000||!Number.isSafeInteger(cents)||cents<=0)return;
+    const fee=Math.round(cents*bps/10000),currency=ledger.value.toLowerCase().endsWith('usd')?'USD':'RUB';
+    quote.textContent='Списание '+money(cents,currency)+' · комиссия '+money(fee,currency)+' · зачисление '+money(cents-fee,currency);
+  };
+  toClub.onchange=()=>{rate.value=toClub.selectedOptions[0]?.dataset.fee||'';showQuote();};
   const execute=node('button','Перевести');execute.type='submit';
   transferForm.append(transferField('Списать с клуба',fromClub),transferField('Зачислить клубу',toClub),
-    transferField('Счёт и валюта',ledger),transferField('Сумма',sum),execute,transferStatus);
+    transferField('Счёт и валюта',ledger),transferField('Сумма',sum),transferField('Комиссия, %',rate),quote,execute,transferStatus);
   manual.append(transferForm);
   let moveId=crypto.randomUUID(),moving=false;
-  transferForm.oninput=()=>{moveId=crypto.randomUUID();transferStatus.textContent='';};
+  transferForm.oninput=()=>{showQuote();moveId=crypto.randomUUID();transferStatus.textContent='';};
   manual.addEventListener('toggle',async()=>{
     if(!manual.open||fromClub.options.length>1)return;
     try{
       const result=await api({action:'issued-clubs'});
       for(const field of [fromClub,toClub]){
         field.replaceChildren(new Option('Выберите клуб',''));
-        for(const club of result.clubs)field.add(new Option(club.name+' · '+club.clubId,club.clubId));
+        for(const club of result.clubs){
+          const option=new Option(club.name+' · '+club.clubId,club.clubId);
+          option.dataset.fee=String(club.takingFeeBps/100);
+          field.add(option);
+        }
       }
     }catch(error){transferStatus.textContent=error.message;}
   });
@@ -521,9 +536,9 @@
     moving=true;
     for(const field of transferForm.elements)field.disabled=true;
     try{
-      await api({action:'owner-club-transfer',clubId:fromClub.value,to:toClub.value,amount:sum.value.trim(),account:ledger.value,requestId:moveId});
+      await api({action:'owner-club-transfer',clubId:fromClub.value,to:toClub.value,amount:sum.value.trim(),feePercent:rate.value.trim(),account:ledger.value,requestId:moveId});
       transferStatus.textContent='Перевод выполнен.';
-      sum.value='';moveId=crypto.randomUUID();refreshBalances?.();
+      sum.value='';showQuote();moveId=crypto.randomUUID();refreshBalances?.();
     }catch(error){transferStatus.textContent=error.message;}
     finally{moving=false;for(const field of transferForm.elements)field.disabled=false;}
   };
@@ -674,7 +689,7 @@
             for(const row of week.transfers){
               const currency=row.account.toLowerCase().endsWith('usd')?'USD':'RUB';
               const account=row.account.startsWith('payment')?'Реквизиты':'Основной';
-              card.append(node('p',new Date(row.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК · '+row.fromName+' → '+row.toName+' · '+account+' · '+money(row.amount,currency)));
+              card.append(node('p',new Date(row.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК · '+row.fromName+' → '+row.toName+' · '+account+' · '+money(row.amount,currency)+(row.feeBps!==undefined?' · комиссия '+money(row.fee,currency)+' · зачислено '+money(row.credited,currency):'')));
             }
           }
         }
@@ -797,6 +812,31 @@
         row.firstChild.append(emblem,identity,total);
         const balances=node('div','');
         row.append(node('p',c.members.length?'Подключены: '+c.members.join(', '):'Сейчас никто не привязан'));
+        const adjust=section('Изменить баланс',row),form=node('form','');
+        const ledger=node('select',''),currency=node('select',''),amount=node('input','');
+        ledger.add(new Option('Основной баланс','main'));ledger.add(new Option('Реквизиты','payment'));
+        currency.add(new Option('₽','rub'));currency.add(new Option('$','usd'));
+        amount.type='number';amount.min='0.01';amount.step='0.01';amount.required=true;
+        const credit=node('button','Начислить'),debit=node('button','Списать'),status=node('p','');
+        credit.value='credit';debit.value='debit';status.setAttribute('role','status');
+        form.append(transferField('Счёт',ledger),transferField('Валюта',currency),transferField('Сумма',amount),credit,debit,status);
+        adjust.append(form);
+        let pending=false,attempt;
+        form.oninput=()=>{attempt=null;status.textContent='';};
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          if(pending||!event.submitter)return;
+          const direction=event.submitter.value;
+          if(!attempt||attempt.direction!==direction)attempt={direction,requestId:crypto.randomUUID()};
+          pending=true;form.inert=true;
+          try{
+            await api({action:'owner-balance-adjust',clubId:c.clubId,ledger:ledger.value,currency:currency.value,amount:amount.value,...attempt});
+            status.textContent=direction==='credit'?'Начислено.':'Списано.';
+            amount.value='';attempt=null;
+            await row.ontoggle();
+          }catch(error){status.textContent=error.message;}
+          finally{pending=false;form.inert=false;}
+        };
         const keys=node('div','');row.append(keys);
         if(c.invites.length)keys.append(node('p','Ключ выдан: '+c.invites.join(', ')));
         if(data.directory){
@@ -838,6 +878,13 @@
           try{
             const d=await api({action:'issued-balances',clubId:c.clubId});
             balances.replaceChildren();
+            if(!d.balanceError&&d.accounts.length){
+              const sums={rub:0,usd:0,paymentRub:0,paymentUsd:0};
+              for(const account of d.accounts)for(const key of Object.keys(sums))sums[key]+=account[key]||0;
+              total.replaceChildren(node('small','Основной баланс'),node('strong',''),node('small','Реквизиты'),node('strong',''));
+              total.children[1].append(currentBalance(sums.rub,sums.usd));
+              total.children[3].append(currentBalance(sums.paymentRub,sums.paymentUsd));
+            }
             if(d.inviteKeys){
               keys.replaceChildren();
               for(const invite of d.inviteKeys){
