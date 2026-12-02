@@ -195,6 +195,56 @@
     await load();
   }
   const copyMiniApp=document.getElementById('clubMiniAppCopy');
+  const transferButton=button('⇄',openTransfer);
+  transferButton.className='club-header-copy';
+  transferButton.title='Перевод';transferButton.setAttribute('aria-haspopup','dialog');
+  transferButton.setAttribute('aria-label','Перевод');
+  transferButton.hidden=true;
+  copyMiniApp.after(transferButton);
+  let transferBalances=null;
+  function openTransfer(){
+    const clubId=active;
+    const dialog=node('dialog','');
+    dialog.className='club-transfer-dialog';
+    const title=node('h2','Перевод');
+    title.id='club-transfer-title';dialog.setAttribute('aria-labelledby',title.id);
+    const form=node('form','');
+    const own=button('Ваш ID: '+clubId+' ⧉',async()=>{
+      try{await navigator.clipboard.writeText(clubId);own.textContent='ID скопирован';}
+      catch{window.prompt('ID вашего клуба',clubId);}
+    });
+    const recipient=node('input',''),amount=node('input',''),account=node('select','');
+    recipient.inputMode='numeric';recipient.pattern='[0-9]+';recipient.required=true;
+    amount.inputMode='decimal';amount.required=true;
+    const choices={rub:'Основной · ₽',usd:'Основной · $',paymentRub:'Реквизиты · ₽',paymentUsd:'Реквизиты · $'};
+    for(const [key,name] of Object.entries(choices)){
+      const opt=node('option',name+(transferBalances?' · '+money(transferBalances[key],key.toLowerCase().endsWith('usd')?'USD':'RUB'):''));
+      opt.value=key;account.append(opt);
+    }
+    function labeled(text,control){const label=node('label',text);label.append(control);return label;}
+    const feedback=node('p','');feedback.setAttribute('role','status');
+    const submit=node('button','Перевести');submit.type='submit';
+    const close=button('Закрыть',()=>dialog.close());
+    let pending=false,requestId=crypto.randomUUID();
+    form.oninput=()=>{requestId=crypto.randomUUID();feedback.textContent='';};
+    form.onsubmit=async e=>{
+      e.preventDefault();if(pending)return;
+      pending=true;for(const control of form.elements)control.disabled=true;
+      try{
+        await api({action:'club-transfer',clubId,to:recipient.value.trim(),amount:amount.value.trim(),account:account.value,requestId});
+        feedback.textContent='Перевод выполнен.';
+        submit.hidden=true;close.disabled=false;
+        refreshBalances?.();
+      }catch(error){
+        feedback.textContent=error.message;
+        for(const control of form.elements)control.disabled=false;
+      }finally{pending=false;}
+    };
+    form.append(own,labeled('Счёт и валюта',account),labeled('ID клуба-получателя',recipient),labeled('Сумма',amount),feedback,submit,close);
+    dialog.append(title,form);document.body.append(dialog);
+    dialog.oncancel=e=>{if(pending)e.preventDefault();};
+    dialog.onclose=()=>dialog.remove();dialog.showModal();
+  }
   let copyMiniAppTimer;
   if(copyMiniApp)copyMiniApp.addEventListener('click',async()=>{
     const link=data?.miniAppInviteUrl;
@@ -533,7 +583,7 @@
         report.replaceChildren();
         const [current,previous]=weeks;
         range.textContent=period(current);
-        if(weeks.every(week=>!week.rows.length&&!Object.keys(week.dealTotals||{}).length)){
+        if(weeks.every(week=>!week.rows.length&&!week.transfers?.length&&!Object.keys(week.dealTotals||{}).length)){
           const empty=node('div','');empty.className='week-empty';
           empty.append(node('strong','Операций пока нет'),node('small','За выбранную и предыдущую недели нет подтверждённых сделок.'));
           report.append(empty);return;
@@ -570,6 +620,14 @@
                 if(r.diff)amountLine(entry,'Расхождение',money(r.diff,r.currency));
               }
               operations.append(entry);
+            }
+          }
+          if(week.transfers?.length){
+            card.append(node('h4','Переводы между клубами'));
+            for(const row of week.transfers){
+              const currency=row.account.toLowerCase().endsWith('usd')?'USD':'RUB';
+              const account=row.account.startsWith('payment')?'Реквизиты':'Основной';
+              card.append(node('p',new Date(row.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК · '+row.fromName+' → '+row.toName+' · '+account+' · '+money(row.amount,currency)));
             }
           }
         }
@@ -1406,6 +1464,7 @@
     if(copyMiniApp)copyMiniApp.hidden=!data.miniAppInviteUrl;
     if(data.canInspectClubs&&brandLogo.isConnected)brandLogo.replaceWith(balanceTransferButton);
     if(!data.canInspectClubs&&balanceTransferButton.isConnected)balanceTransferButton.replaceWith(brandLogo);
+    transferButton.hidden=true;transferBalances=null;
     headerBalance.replaceChildren();
     issuer.hidden=!data.directory;
     clubList.hidden=weekly.hidden=manual.hidden=pendingConfirmations.hidden=broadcastPanel.hidden=!data.canInspectClubs;
@@ -1465,6 +1524,7 @@
       const choice=field('active','Кабинет клуба',clubs);choice.lastChild.value=active;
       choice.lastChild.onchange=e=>{active=e.target.value;work({action:'status'});};box.append(choice);
       const c=clubs.find(c=>c.clubId===active);
+      transferButton.hidden=c.role!=='owner';
       const role=node('small',c.role==='owner'?'Владелец клуба':'Сотрудник клуба');role.className='club-role';choice.append(role);
       const dashboard=node('div','');
       const requested=active;
@@ -1501,6 +1561,7 @@
         if(canInspect)refLine.disabled=!referralData;
         const accounts=result.accounts||[];
         const total=k=>accounts.reduce((n,a)=>n+(a[k] ?? 0),0);
+        transferBalances=result.balanceError?null:Object.fromEntries(['rub','usd','paymentRub','paymentUsd'].map(k=>[k,total(k)]));
         mainSum.replaceChildren(result.balanceError?'Недоступен':accounts.length ? currentBalance(total('rub'),total('usd')) : '—');
         paymentBalance=!result.balanceError&&accounts.length?{rub:total('paymentRub'),usd:total('paymentUsd')}:null;
         paymentSum.replaceChildren(result.balanceError?'Недоступен':paymentBalance?currentBalance(paymentBalance.rub,paymentBalance.usd):'—');
