@@ -491,6 +491,43 @@
   weekly.hidden=true;
   const manual=section('Провести сделку вручную',issuer.parentElement);
   weekly.after(manual);manual.hidden=true;manual.classList.add('club-issuer');
+  const transferForm=node('form','');
+  const fromClub=node('select',''),toClub=node('select',''),ledger=node('select',''),sum=node('input','');
+  for(const field of [fromClub,toClub,sum])field.required=true;
+  sum.inputMode='decimal';
+  for(const [key,name] of Object.entries({rub:'Основной · ₽',usd:'Основной · $',paymentRub:'Реквизиты · ₽',paymentUsd:'Реквизиты · $'}))ledger.add(new Option(name,key));
+  function transferField(caption,field){const label=node('label',caption);label.append(field);return label;}
+  const transferStatus=node('p','');transferStatus.setAttribute('role','status');
+  const execute=node('button','Перевести');execute.type='submit';
+  transferForm.append(transferField('Списать с клуба',fromClub),transferField('Зачислить клубу',toClub),
+    transferField('Счёт и валюта',ledger),transferField('Сумма',sum),execute,transferStatus);
+  manual.append(transferForm);
+  let moveId=crypto.randomUUID(),moving=false;
+  transferForm.oninput=()=>{moveId=crypto.randomUUID();transferStatus.textContent='';};
+  manual.addEventListener('toggle',async()=>{
+    if(!manual.open||fromClub.options.length>1)return;
+    try{
+      const result=await api({action:'issued-clubs'});
+      for(const field of [fromClub,toClub]){
+        field.replaceChildren(new Option('Выберите клуб',''));
+        for(const club of result.clubs)field.add(new Option(club.name+' · '+club.clubId,club.clubId));
+      }
+    }catch(error){transferStatus.textContent=error.message;}
+  });
+  transferForm.onsubmit=async event=>{
+    event.preventDefault();
+    if(moving)return;
+    if(fromClub.value===toClub.value){transferStatus.textContent='Выберите два разных клуба.';return;}
+    moving=true;
+    for(const field of transferForm.elements)field.disabled=true;
+    try{
+      await api({action:'owner-club-transfer',clubId:fromClub.value,to:toClub.value,amount:sum.value.trim(),account:ledger.value,requestId:moveId});
+      transferStatus.textContent='Перевод выполнен.';
+      sum.value='';moveId=crypto.randomUUID();refreshBalances?.();
+    }catch(error){transferStatus.textContent=error.message;}
+    finally{moving=false;for(const field of transferForm.elements)field.disabled=false;}
+  };
+  const existingBooking=section('Провести подтверждённую бронь',manual);
   const select=node('select',''),preview=node('p',''),feedback=node('p','');
   select.setAttribute('aria-label','Подтверждённая бронь');feedback.setAttribute('role','status');
   let manualCredits=[];
@@ -509,9 +546,9 @@
     const fee=c?Math.round(c.amountCents/100):0;
     preview.textContent=c?'Два туза −'+money(c.amountCents,'RUB')+' · '+c.name+' +'+money(c.amountCents-fee,'RUB')+' · комиссия '+money(fee,'RUB'):'';
   };
-  manual.append(select,preview,post,feedback);
-  manual.ontoggle=async()=>{
-    if(!manual.open)return;
+  existingBooking.append(select,preview,post,feedback);
+  existingBooking.ontoggle=async()=>{
+    if(!existingBooking.open)return;
     post.disabled=true;select.replaceChildren(new Option('Выберите подтверждённую бронь',''));preview.textContent='';feedback.textContent='Загрузка…';
     try{
       const {credits}=await api({action:'manual-deal-list'});manualCredits=credits;
