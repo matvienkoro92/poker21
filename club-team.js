@@ -2162,8 +2162,16 @@
       const row=document.querySelector('#club-requisite-list article[data-id="'+CSS.escape(item)+'"]');
       if(row)renderReceiptFeedback(row,state);
     };
+    const dialog=document.createElement('dialog');
+    const label=node('label','Выберите чек ');
+    label.append(picker);
+    dialog.append(label,button('Закрыть',()=>dialog.close(),'secondary'));
+    document.body.append(dialog);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    picker.oncancel=()=>dialog.close();
     picker.onchange=async()=>{
       const file=picker.files[0];
+      dialog.close();
       if(!file||receiptFeedback.get(item)?.pending)return;
       if(file.size>2097152){
         const size=(Math.ceil(file.size*100/1048576)/100).toLocaleString('ru-RU');
@@ -2189,7 +2197,9 @@
         try{await refreshVisibleList?.(true);}finally{busy=false;}
       }
     };
-    picker.click();
+    dialog.showModal();
+    // Keep the native control available if the WebView ignores a scripted click.
+    try{picker.click();}catch{picker.focus();}
   }
   let checkedWriteAccessOnEntry=false;
   async function inviteNotificationAccess(app){
