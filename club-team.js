@@ -157,6 +157,15 @@
     }
     return period;
   }
+  function showWeekDates(select,weekStart){
+    if(!Number.isFinite(weekStart))return;
+    const day=86400000;
+    const format=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit'});
+    for(const [index,name] of ['Текущая неделя','Прошлая неделя'].entries()){
+      const start=weekStart-index*7*day;
+      select.options[index].text=name+' · '+format.format(start)+'–'+format.format(start+6*day);
+    }
+  }
   let ownClubPeriod='current-week';
   async function openConnectedClubs(){
     const dialog=node('dialog','');dialog.className='placement-editor connected-clubs-dialog';
@@ -175,9 +184,10 @@
       const version=++loadVersion;
       content.textContent='Загружаем клубы…';
       try{
-        const {clubs,activity,withdrawalsUnavailable}=await api({action:'public-club-list',period:period.value});
+        const {clubs,activity,withdrawalsUnavailable,weekStart}=await api({action:'public-club-list',period:period.value});
         if(!dialog.open||version!==loadVersion)return;
         title.textContent='Подключённые клубы · '+clubs.length;
+        showWeekDates(period,weekStart);
         period.hidden=!activity;
         if(!activity){
           const names=node('ul','');names.className='connected-clubs-names';
@@ -1621,6 +1631,7 @@
         try{
           const result=await api({action:'own-club-activity',clubId:requested,period:activityPeriod.value});
           if(version!==activityVersion||!clubActivity.isConnected||active!==requested)return;
+          showWeekDates(activityPeriod,result.weekStart);
           activityResult=result;
           renderActivity();
         }catch{
