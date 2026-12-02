@@ -12,8 +12,11 @@
     var amount = (Number(parts[0]) * 100 + Number((parts[1] || '').padEnd(2, '0')))*multiplier;
     return Number.isSafeInteger(amount) && amount > 0 && amount <= 10000000000 ? amount : null;
   }
+  function stripFormattingMarks(value) {
+    return String(value==null?'':value).replace(/[\u061c\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'');
+  }
   function normalizePhone(value) {
-    var raw=String(value==null?'':value).trim();
+    var raw=stripFormattingMarks(value).trim();
     if(!raw)return '';
     if(!/^\+?[\d\s().\-–—]+$/.test(raw))return '';
     var digits=raw.replace(/\D/g,'');
@@ -21,7 +24,7 @@
     return /^[78]\d{10}$/.test(digits)?'+7'+digits.slice(1):'';
   }
   function phoneError(value) {
-    var raw=String(value==null?'':value).trim();
+    var raw=stripFormattingMarks(value).trim();
     if(!raw||normalizePhone(raw))return '';
     if(!/^\+?[\d\s().\-–—]+$/.test(raw))return 'В телефоне допустимы цифры, +, пробелы, скобки и дефисы.';
     var digits=raw.replace(/\D/g,''),expected=digits[0]==='9'?10:11;
@@ -35,7 +38,7 @@
   function looksLikeRecipient(name){return !/^(?:спасибо|благодарю|пожалуйста|добрый|доброе|доброй|здравствуйте|привет|извините|банк|перевод|вывод)(?:[\s,!]|$)/i.test(name);}
   function parse(raw) {
     var rawText=String(raw||'').trim().slice(0,5000);
-    var text=rawText.replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f\t]/g,' ').replace(/[‐‑‒–—]/g,'-'),warnings=[];
+    var text=stripFormattingMarks(rawText).replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f\t]/g,' ').replace(/[‐‑‒–—]/g,'-'),warnings=[];
     var clubRooms={'758417':'P21','1786376':'X','19645':'Supr','1004444':'PP'};
     var clubPattern=/(?:(?:айди|ID)[ \t]*(?:клуба|клуб|club)|(?:клуба?|club)[ \t]*(?:(?:айди|ID))?)[ \t]*[:#№—-]?[ \t]*(\d+)(?!\d)|(\d+)[ \t]+(?:айди|ID)[ \t]+(?:клуба|club)/gi;
     var clubIds=[],playerText=text.replace(clubPattern,function(all,after,before){clubIds.push(after||before);return ' ';});
@@ -141,5 +144,5 @@
     return {paymentType:paymentType,wallet:wallet,network:network,card:card, phone:phone, bank:bank, recipient:recipient, room:room, playerId:playerId, paymentLink:paymentLink,
       amount:amounts.length === 1 ? amounts[0] : null, rawText:rawText, warnings:warnings};
   }
-  return {parse:parse, money:money, safeLink:safeLink,walletError:walletError,normalizePhone:normalizePhone,phoneError:phoneError};
+  return {parse:parse, money:money, safeLink:safeLink,walletError:walletError,stripFormattingMarks:stripFormattingMarks,normalizePhone:normalizePhone,phoneError:phoneError};
 });

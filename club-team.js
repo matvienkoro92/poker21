@@ -977,7 +977,7 @@
   }
   function attachPhoneMask(input){
     function format(){
-      const raw=input.value;
+      const raw=window.pokerDepositParser.stripFormattingMarks(input.value);
       if(!/^\+?[\d\s().–—-]*$/.test(raw))return;
       const digits=raw.replace(/\D/g,'');
       if(!digits)return;
@@ -985,12 +985,12 @@
       if(!prefix&&(!digits.startsWith('9')||raw.startsWith('+')))return;
       const local=digits.slice(prefix?1:0);
       if(local.length>10)return;
-      const before=raw.slice(0,input.selectionStart).replace(/\D/g,'').length;
+      const before=input.value.slice(0,input.selectionStart).replace(/\D/g,'').length;
       const value='+7'+(local?' ('+local.slice(0,3):'')+
         (local.length>3?') '+local.slice(3,6):'')+
         (local.length>6?'-'+local.slice(6,8):'')+
         (local.length>8?'-'+local.slice(8):'');
-      if(value===raw)return;
+      if(value===input.value)return;
       input.value=value;
       const positions=[...value.matchAll(/\d/g)];
       const count=before+(prefix?0:1);
