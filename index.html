@@ -16,7 +16,7 @@
     />
     <meta name="theme-color" content="#0b100e">
     <link rel="stylesheet" href="./styles.css?v=21">
-    <link rel="stylesheet" href="./club-cabinet.css?v=20261201-ref-header">
+    <link rel="stylesheet" href="./club-cabinet.css?v=20261202-banner-download">
   </head>
   <body data-view="home">
     <div id="app" class="app app--view-home">
@@ -94,8 +94,8 @@
         </button>
       </nav>
     </div>
-              <dialog id="desk-preview" aria-label="Просмотр афиши"><button type="button" aria-label="Закрыть просмотр" autofocus>×</button><img alt=""><a class="desk-preview-download" download>Скачать баннер</a></dialog>
-    <script src="./club-cabinet.js?v=20261130-schedule"></script>
+              <dialog id="desk-preview" aria-label="Просмотр афиши"><button type="button" aria-label="Закрыть просмотр" autofocus>×</button><img alt=""><div class="desk-preview-controls"><button type="button" data-step="-1" aria-label="Предыдущий баннер">‹</button><a class="desk-preview-download" download>Скачать баннер</a><button type="button" data-step="1" aria-label="Следующий баннер">›</button></div><a class="desk-download-browser" target="_blank" rel="noopener" hidden>Скачать через браузер</a></dialog>
+    <script src="./club-cabinet.js?v=20261202-banner-download"></script>
     <script>
       const app = document.getElementById('app');
       const tabs = app.querySelectorAll('.bottom-nav [data-view-target]');

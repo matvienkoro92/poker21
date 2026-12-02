@@ -6,9 +6,20 @@
   const preview = byId('desk-preview');
   const fullImage = preview.querySelector('img');
   const download = preview.querySelector('.desk-preview-download');
+  const browserDownload = preview.querySelector('.desk-download-browser');
+  browserDownload.onclick = event => {
+    const app = window.Telegram?.WebApp;
+    if (app?.initData && typeof app.openLink === 'function') {
+      try {
+        app.openLink(browserDownload.href);
+        event.preventDefault();
+      } catch {}
+    }
+  };
   download.onclick = event => {
     const app = window.Telegram?.WebApp;
     if (!app?.initData) return;
+    browserDownload.hidden = false;
     if (typeof app.downloadFile === 'function' && app.isVersionAtLeast?.('8.0') && download.protocol === 'https:') {
       try {
         app.downloadFile({ url: download.href, file_name: download.download });
@@ -17,14 +28,25 @@
       } catch {}
     }
     if (typeof app.openLink === 'function') {
-      app.openLink(download.dataset.original);
-      event.preventDefault();
+      try {
+        app.openLink(download.href);
+        event.preventDefault();
+      } catch {}
     }
   };
   preview.querySelector('button').onclick = () => preview.close();
   preview.onclick = event => { if (event.target === preview) preview.close(); };
 
   let currentView = 0;
+  let activeThumbnail;
+  const arrows = preview.querySelectorAll('[data-step]');
+  arrows.forEach(arrow => {
+    arrow.onclick = () => {
+      const tiles = Array.from(activeThumbnail.parentElement.querySelectorAll('.desk-thumbnail'));
+      const next = (tiles.indexOf(activeThumbnail) + Number(arrow.dataset.step) + tiles.length) % tiles.length;
+      tiles[next].click();
+    };
+  });
   function thumbnail(src, alt, miniature, large = src) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -36,17 +58,20 @@
 
     button.append(image);
     button.onclick = () => {
+      activeThumbnail = button;
+      arrows.forEach(arrow => { arrow.hidden = button.parentElement.childElementCount < 2; });
       const view = ++currentView;
       fullImage.src = image.currentSrc || miniature;
       fullImage.alt = alt;
       const original = new URL(src, document.baseURI);
       const scheduleRoot = '/assets/schedule/';
       const filename = decodeURIComponent(original.pathname.split('/').at(-1));
-      download.dataset.original = original.href;
       download.href = new URL('/banner-download/' + original.pathname.slice(scheduleRoot.length), original.origin).href;
+      browserDownload.href = download.href;
+      browserDownload.hidden = true;
       download.download = filename;
       download.textContent = 'Скачать баннер';
-      preview.showModal();
+      if (!preview.open) preview.showModal();
       const detail = new Image();
       detail.onload = () => {
         if (preview.open && currentView === view) fullImage.src = detail.src;
