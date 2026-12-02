@@ -673,7 +673,7 @@
             const operations=section('Посмотреть операции',card);
             for(const r of week.rows){
               const entry=node('article','');entry.className='deal-entry';
-              entry.append(node('small',new Date(r.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК'),node('strong',r.payer+' → '+r.owner));
+              entry.append(node('small',new Date(r.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК'),node('strong',r.transferDirection||r.payer+' → '+r.owner));
               amountLine(entry,'Сумма',money(r.amount,r.currency));
               if(r.diff==null)entry.append(node('small','Недостаточно данных для сверки'));
               else{
