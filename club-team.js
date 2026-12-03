@@ -871,7 +871,17 @@
           }catch(e){feedback.textContent=e.message;}
           finally{creditForm.inert=false;}
         };
-        row.append(creditForm,balances);
+        const removeClub=node('button','Удалить клуб');
+        removeClub.type='button';
+        removeClub.onclick=async()=>{
+          if(!window.confirm('Удалить «'+c.name+'» (ID '+c.clubId+')? Ключи будут отозваны, подключённые пользователи потеряют доступ к кабинету и боту.'))return;
+          removeClub.disabled=true;
+          try{
+            await api({action:'delete-club',clubId:c.clubId});
+            await clubList.ontoggle();
+          }catch(e){feedback.textContent=e.message;removeClub.disabled=false;}
+        };
+        row.append(creditForm,balances,removeClub);
         row.ontoggle=async()=>{
           if(!row.open)return;
           balances.textContent='Загрузка…';
