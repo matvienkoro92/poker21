@@ -94,7 +94,7 @@ test('club message goes to the peer admin and its Telegram reply maps to the res
 test('confirmed withdrawal updates the original paid notification for each recipient',async()=>{
   for(const hasReceipt of [true,false]){
     const f=fixture(),sent=[];
-    const paid={kind:'withdrawal-paid',reservationId:'r',club:'ALL FRIENDS PLUS',amountCents:3500000,hasReceipt};
+    const paid={kind:'withdrawal-paid',reservationId:'r',club:'ALL FRIENDS PLUS',contactId:'1234',details:'Банк: тест',amountCents:3500000,hasReceipt};
     const daily={kind:'withdrawal-daily',confirmedAt:Date.now(),rows:[{payer:paid.club,amount:paid.amountCents}]};
     const send=async body=>{sent.push(body);return {ok:true,result:{message_id:sent.length}}};
     for(const event of [paid,daily]){
@@ -106,8 +106,10 @@ test('confirmed withdrawal updates the original paid notification for each recip
     assert.equal(edits.length,2);
     for(const edit of edits){
       assert.equal(sent[edit.message_id-1].chat_id,edit.chat_id);
-      assert.match(edit[hasReceipt?'caption':'text'],/ALL FRIENDS PLUS.*35[\s\u00a0]000[\s\S]*Сделка завершена/);
-      assert.deepEqual(edit.reply_markup.inline_keyboard,[]);
+      assert.match(edit[hasReceipt?'caption':'text'],/ALL FRIENDS PLUS[\s\S]*35[\s\u00a0]000[\s\S]*Сделка завершена/);
+      assert.match(edit[hasReceipt?'caption':'text'],/Банк: тест/);
+      assert.equal(edit.reply_markup.inline_keyboard.at(-1)[0].url,'tg://user?id=1234');
+      assert.ok(edit.reply_markup.inline_keyboard.flat().every(button=>!button.callback_data));
     }
   }
 });
@@ -155,7 +157,7 @@ test('cancellation edits the original private booking messages with the correct 
   assert.equal(sent.length,4);
   for(const [index,edit] of sent.slice(2).entries()){
     assert.equal(edit.chat_id,sent[index].chat_id);assert.equal(edit.message_id,index+1);
-    assert.match(edit.text,/отменил бронь/);
+    assert.match(edit.text,/Бронь отменена/);
     assert.match(edit.reply_markup.inline_keyboard[0][0].url,/deal_w_owner-test-booking/);
   }
 });
@@ -173,7 +175,7 @@ test('extension and expiry update the original booking with the same Moscow dead
   }
   assert.equal(sent.length,6);
   assert.match(sent[0].text,/21:05 МСК/);
-  assert.match(sent[2].text,/продлил.*22:05 МСК/);
+  assert.match(sent[2].text,/Бронь продлена.*22:05 МСК/);
   assert.match(sent[4].text,/Срок брони истёк в 22:05 МСК/);
   assert.equal(sent[2].message_id,1);assert.equal(sent[4].message_id,1);
 });
