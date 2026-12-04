@@ -654,7 +654,10 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-table thead small {display:block;margin-top:2px;font-size:.85em;font-weight:500}
 .connected-clubs-table th:first-child {width:34%;text-align:left;overflow-wrap:anywhere}
 .club-desk .club-journal-dialog {max-height:85dvh;overflow-y:auto}
-.connected-clubs-table .connected-club-journal {display:block;margin-top:6px;padding:3px 0;background:transparent;color:#c3edb8;border:0;text-align:left;text-decoration:underline;font:inherit;font-size:.82em;cursor:pointer}
+:is(#desk-team,.club-desk) .connected-clubs-dialog .connected-clubs-table button.connected-club-journal {
+  display:block;width:max-content;min-height:30px;margin-top:3px;padding:3px 0;border:0;
+  background:transparent;color:var(--desk-secondary);font:500 clamp(10px,2.9vw,12px)/1.2 Arial,sans-serif;letter-spacing:0;white-space:nowrap;cursor:pointer;
+}
 .connected-club-contact {display:block;margin-top:4px;color:#c3edb8;font-size:.85em;font-weight:500;overflow-wrap:anywhere}
 .connected-clubs-table tbody :is(th,td) {border-top:1px solid var(--rule)}
 .connected-clubs-table tbody tr:nth-child(even) {background:#fff1}
