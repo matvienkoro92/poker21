@@ -647,6 +647,8 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
   height:42px;min-height:42px;margin:0;padding:0;border-radius:12px;font-size:22px;line-height:1;
 }
 .connected-clubs-viewport {max-height:calc(86dvh - 82px);overflow:auto;border:1px solid var(--rule);border-radius:11px}
+.connected-clubs-dialog .connected-clubs-search {box-sizing:border-box;width:100%;margin:5px 0;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--desk-entry);color:inherit;font:inherit}
+.connected-clubs-dialog:has(.connected-clubs-search) .connected-clubs-viewport {max-height:calc(86dvh - 135px)}
 .connected-clubs-period {width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:#24372c;color:#eff5ef;font:inherit}
 .connected-clubs-table {width:100%;table-layout:fixed;border-spacing:0;font-size:clamp(12px,3.55vw,15px)}
 .connected-clubs-table th,.connected-clubs-table td {padding:8px clamp(3px,1.4vw,10px);text-align:right;vertical-align:middle}

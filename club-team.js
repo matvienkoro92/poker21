@@ -201,28 +201,51 @@
     const period=clubActivityPeriodSelect();
     period.hidden=true;
     const content=node('div','');content.setAttribute('aria-live','polite');
-    let loadVersion=0;
+    const search=node('input','');
+    search.type='search';
+    search.className='connected-clubs-search';
+    search.placeholder='Поиск клуба';
+    search.setAttribute('aria-label','Поиск клуба');
+    let loaded,loadVersion=0;
+    function render(){
+      if(!loaded)return;
+      const {clubs,activity,withdrawalsUnavailable}=loaded;
+      const query=search.value.trim().toLocaleLowerCase('ru');
+      const names=[],stats=[];
+      clubs.forEach((name,index)=>{
+        const row=activity?.[index];
+        const fields=[name,...(row?.contacts||[]).map(contact=>contact.username||'')];
+        if(!fields.some(text=>text.toLocaleLowerCase('ru').includes(query)))return;
+        names.push(name);
+        if(activity)stats.push(row);
+      });
+      title.textContent='Подключённые клубы · '+(query?names.length+' из ':'')+clubs.length;
+      if(!names.length){
+        content.replaceChildren(node('p',clubs.length?'Клубы не найдены.':'Пока нет подключённых клубов.'));
+      }else if(activity){
+        content.replaceChildren(clubActivityTable(names,stats,{labelId:title.id,showTotals:true}));
+      }else{
+        const list=node('ul','');list.className='connected-clubs-names';
+        for(const name of names)list.append(node('li',name));
+        content.replaceChildren(list);
+      }
+      if(withdrawalsUnavailable)content.prepend(node('p','Выводы из «Депозитов» временно недоступны. Показаны прямые сделки Poker21.'));
+    }
+    search.addEventListener('input',render);
     period.addEventListener('change',load);
-    dialog.append(head,period,content);clubsIcon.closest('.club-desk').append(dialog);
+    dialog.append(head,period,search,content);clubsIcon.closest('.club-desk').append(dialog);
     dialog.onclose=()=>dialog.remove();dialog.showModal();
     async function load(){
       const version=++loadVersion;
+      loaded=null;
       content.textContent='Загружаем клубы…';
       try{
-        const {clubs,activity,withdrawalsUnavailable,weekStart}=await api({action:'public-club-list',period:period.value});
+        const result=await api({action:'public-club-list',period:period.value});
         if(!dialog.open||version!==loadVersion)return;
-        title.textContent='Подключённые клубы · '+clubs.length;
-        showWeekDates(period,weekStart);
-        period.hidden=!activity;
-        if(!activity){
-          const names=node('ul','');names.className='connected-clubs-names';
-          for(const name of clubs)names.append(node('li',name));
-          content.replaceChildren(clubs.length?names:node('p','Пока нет подключённых клубов.'));
-          return;
-        }
-        const viewport=clubActivityTable(clubs,activity,{labelId:title.id,showTotals:true});
-        content.replaceChildren(clubs.length?viewport:node('p','Пока нет подключённых клубов.'));
-        if(withdrawalsUnavailable)content.prepend(node('p','Выводы из «Депозитов» временно недоступны. Показаны прямые сделки Poker21.'));
+        loaded=result;
+        showWeekDates(period,result.weekStart);
+        period.hidden=!result.activity;
+        render();
       }catch{
         if(dialog.open&&version===loadVersion)content.replaceChildren(node('p','Не удалось загрузить клубы.'),button('Повторить',load));
       }
@@ -839,8 +862,21 @@
       contents.replaceChildren();
       if(!result.clubs.length)contents.append(node('p','Ключи пока не выдавались.'));
       const list=referralTabs(contents,result.clubs);
+      const search=node('input','');
+      search.type='search';search.placeholder='Название или ID клуба';
+      search.setAttribute('aria-label','Поиск по названию или ID клуба');
+      const empty=node('p','Клубы не найдены.');
+      empty.hidden=true;empty.setAttribute('role','status');
+      if(result.clubs.length)list.append(search,empty);
+      const cards=[];
+      search.oninput=()=>{
+        const query=search.value.trim().toLocaleLowerCase('ru');
+        for(const {row,label} of cards)row.hidden=!label.includes(query);
+        empty.hidden=cards.some(({row})=>!row.hidden);
+      };
       for(const c of result.clubs){
         const row=section('',list);row.classList.add('owner-club');
+        cards.push({row,label:(c.name+' '+c.clubId).toLocaleLowerCase('ru')});
         const emblem=node('span',c.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase());
         emblem.className='club-emblem';emblem.setAttribute('aria-hidden','true');
         const identity=node('span','');identity.append(node('strong',c.name),node('small','ID '+c.clubId));
