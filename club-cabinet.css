@@ -655,6 +655,8 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-table thead th {position:sticky;top:0;background:#24372c;color:#c5dace;font-size:clamp(10px,3vw,12px);font-weight:650}
 .connected-clubs-table thead small {display:block;margin-top:2px;font-size:.85em;font-weight:500}
 .connected-clubs-table th:first-child {width:34%;text-align:left;overflow-wrap:anywhere}
+.club-journal-dialog .journal-positive {color:#81e6a1}
+.club-journal-dialog .journal-negative {color:#ffa3a3}
 .club-desk .club-journal-dialog {max-height:85dvh;overflow-y:auto}
 :is(#desk-team,.club-desk) .connected-clubs-dialog .connected-clubs-table button.connected-club-journal {
   display:block;width:max-content;min-height:30px;margin-top:3px;padding:3px 0;border:0;

@@ -126,11 +126,19 @@
           const date=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'});
           for(const entry of [...stats.journal].sort((a,b)=>b.at-a.at)){
             const time=Number.isFinite(entry.at)?date.format(entry.at):'Дата неизвестна';
-            const detail=node('p',time+' · '+entry.label+' · '+netFormat.format(entry.cents/100)+' '+(entry.currency==='usd'?'$':'₽'));
-            detail.append(node('br',''),node('small',entry.unchanged?'Баланс без изменений':balanceTransition(entry.before,entry.after,entry.currency==='usd'?'$':'₽')));
+            const unit=entry.currency==='usd'?'$':'₽';
+            const detail=node('p',time+' · ');
+            const label=node('span',entry.label);
+            if(entry.sent)label.className='journal-positive';
+            const balance=node('small',balanceTransition(entry.before,entry.after,unit));
+            if(Number.isSafeInteger(entry.before)&&Number.isSafeInteger(entry.after)){
+              if(entry.after>entry.before)balance.className='journal-positive';
+              if(entry.after<entry.before)balance.className='journal-negative';
+            }
+            detail.append(label,' · '+netFormat.format(entry.cents/100)+' '+unit,node('br',''),balance);
             dialog.append(detail);
           }
-          if(!stats.journal.length)dialog.append(node('p','За этот период операций нет.'));
+          if(!stats.journal.length)dialog.append(node('p','За этот период завершённых сделок нет.'));
           table.closest('dialog').append(dialog);
           dialog.onclose=()=>dialog.remove();
           dialog.showModal();
