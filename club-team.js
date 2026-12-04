@@ -152,6 +152,8 @@
         const {placedCompletedCents:placed,takenCompletedCents:taken}=stats;
         const total=node('div','');
         total.className='connected-clubs-net';
+        const afterFee=node('div','');
+        afterFee.className='connected-clubs-net';
         for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
           const cents=completedOnly?paymentBalance[currency]:taken[currency]-placed[currency];
           if(currency==='usd'&&!cents&&(completedOnly||!placed.usd&&!taken.usd))continue;
@@ -160,13 +162,27 @@
           if(amount)value.className=amount<0?'connected-clubs-net--negative':'connected-clubs-net--positive';
           const label=amount<0?'Я должен':amount>0?'Мне должны':'Итого';
           total.append(node('small',label),value);
+          if(!completedOnly&&stats.netAfterFeeCents){
+            const net=stats.netAfterFeeCents[currency];
+            const result=node('strong',netFormat.format(net/100)+'\u00a0'+symbol);
+            if(net)result.className=net<0?'connected-clubs-net--negative':'connected-clubs-net--positive';
+            afterFee.append(node('small','После комиссии'),result);
+          }
         }
+        if(afterFee.childElementCount)row.cells[1].append(afterFee);
         row.cells[2].append(total);
       }
     }
     for(const [index,name] of clubs.entries())addClubRow(body.insertRow(),name,activity?.[index]);
     if(showTotals&&clubs.length&&activity?.length===clubs.length){
       const totals={};
+      if(activity.every(stats=>stats.netAfterFeeCents)){
+        totals.netAfterFeeCents={rub:0,usd:0};
+        for(const stats of activity){
+          totals.netAfterFeeCents.rub+=stats.netAfterFeeCents.rub;
+          totals.netAfterFeeCents.usd+=stats.netAfterFeeCents.usd;
+        }
+      }
       for(const field of ['placed','taken','placedCompleted','takenCompleted']){
         totals[field]=0;
         const cents=totals[field+'Cents']={rub:0,usd:0};
