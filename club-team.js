@@ -113,6 +113,31 @@
         link.rel='noopener noreferrer';
         club.append(link);
       }
+      if(stats?.journal){
+        const open=button('Журнал операций',()=>{
+          const dialog=node('dialog','');
+          dialog.className='placement-editor connected-clubs-dialog club-journal-dialog';
+          dialog.setAttribute('aria-label','Журнал операций · '+name);
+          const title=node('h3',name+' · Журнал операций');
+          const close=button('Закрыть',()=>dialog.close());
+          const header=node('div','');
+          header.append(title,close);
+          dialog.append(header,node('small',table.closest('dialog').querySelector('select').selectedOptions[0].text+' · МСК'));
+          const date=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'});
+          for(const entry of [...stats.journal].sort((a,b)=>b.at-a.at)){
+            const time=Number.isFinite(entry.at)?date.format(entry.at):'Дата неизвестна';
+            const detail=node('p',time+' · '+entry.label+' · '+netFormat.format(entry.cents/100)+' '+(entry.currency==='usd'?'$':'₽'));
+            detail.append(node('br',''),node('small',entry.unchanged?'Баланс без изменений':balanceTransition(entry.before,entry.after,entry.currency==='usd'?'$':'₽')));
+            dialog.append(detail);
+          }
+          if(!stats.journal.length)dialog.append(node('p','За этот период операций нет.'));
+          table.closest('dialog').append(dialog);
+          dialog.onclose=()=>dialog.remove();
+          dialog.showModal();
+        });
+        open.className='connected-club-journal';
+        club.append(open);
+      }
       addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
       addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
       if(completedOnly?paymentBalance:stats?.placedCompletedCents&&stats?.takenCompletedCents){
@@ -589,6 +614,10 @@
   function amountLine(parent,title,value){
     const line=node('div','');line.className='week-line';line.append(node('span',title),node('strong',value));parent.append(line);
   }
+  function balanceTransition(before,after,unit){
+    const fmt=n=>Number.isSafeInteger(n)?(n/100).toLocaleString('ru-RU')+' '+unit:'—';
+    return Number.isSafeInteger(after)?'Баланс: '+fmt(before)+' → '+fmt(after):'Баланс: нет данных';
+  }
   function renderClubHistory(parent,account){
     const rows=account.operationRows;
     if(!rows){for(const text of account.operations||[])parent.append(node('p',text));return;}
@@ -609,6 +638,15 @@
         const username=String(actor.username||'').replace(/^@/,'');
         const contact=/^[a-z0-9_]+$/i.test(username)?'@'+username:/^[1-9]\d*$/.test(actor.id)?'Telegram ID '+actor.id:'не указан';
         name.append(node('small',actor.role+' · '+contact));
+      }
+      for(const part of pair?[main,main===row?pair:row]:[row]){
+        for(const [currency,unit] of [['rub','₽'],['usd','$']]){
+          const change=part[currency];
+          if(!change)continue;
+          const after=part.after??(currency==='rub'?part.mainRubAfter:part.mainUsdAfter);
+          const before=part.before??(Number.isSafeInteger(after)&&change.action==='adjust'?after-change.cents:null);
+          name.append(node('small',(pair?part.label+' · ':'')+balanceTransition(before,after,unit)));
+        }
       }
       const amounts=changes.map(([v,unit])=>(v.action==='adjust'&&v.cents>0?'+':'')+(v.cents/100).toLocaleString('ru-RU')+' '+unit);
       line.firstChild.append(name,node('strong',amounts.join(' · ')||'—'));
