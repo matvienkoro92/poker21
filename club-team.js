@@ -1206,6 +1206,41 @@
     dialog.append(node('h3',question),button(label,()=>{dialog.close();submit();},tone),back);
     dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
   }
+  function confirmPayment(amount,body){
+    const dialog=node('dialog','');
+    dialog.className='placement-editor deal-confirm';
+    const question='Подтвердить получение '+amount+'?';
+    dialog.setAttribute('aria-label',question);
+    const feedback=node('p','');
+    feedback.setAttribute('role','status');
+    const close=button('Назад',()=>dialog.close(),'secondary');
+    const send=button('Подтвердить',async()=>{
+      if(send.disabled)return;
+      send.disabled=close.disabled=true;
+      feedback.textContent='Подтверждаем поступление…';
+      try{
+        await api(body);
+        feedback.textContent='Сделка проведена. Получение '+amount+' подтверждено.';
+      }catch(error){
+        feedback.textContent=error.status>=400&&error.status<500
+          ?'Ответ сервера: '+error.message
+          :'Не удалось получить подтверждение от сервера. Проверьте статус сделки.';
+        const latest=await refreshVisibleList?.(true,true);
+        if(latest?.confirmedIds?.includes(body.item))feedback.textContent='Сделка проведена. Получение '+amount+' подтверждено.';
+      }finally{
+        send.hidden=true;
+        close.disabled=false;
+        close.textContent='Закрыть';
+        close.focus();
+      }
+      void refreshVisibleList?.(true,true);
+    },'primary');
+    dialog.oncancel=event=>{if(close.disabled)event.preventDefault();};
+    dialog.onclose=()=>dialog.remove();
+    dialog.append(node('h3',question),feedback,send,close);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   const rubles=cents=>(cents/100).toLocaleString('ru-RU')+' ₽';
   const splitMinimumHint='Оставьте пустым, чтобы клуб взял всю сумму одним платежом. Если указать 5 000 ₽, клуб сможет взять часть заявки от 5 000 ₽.';
   function chooseBookingAmount(item,configure,submit){
@@ -2000,10 +2035,7 @@
         const appendWithdrawalActions=(section,booking)=>{
           const item='withdrawal:'+booking.id;
           if(booking.hasReceipt)section.append(button('Посмотреть чек',()=>showReceipt(item,requested,chatId),'secondary'));
-          if(booking.canConfirm)section.append(button('Подтвердить поступление',()=>confirmDeal(
-            'Подтвердить получение '+rubles(booking.amountCents)+'?','Подтвердить','primary',
-            ()=>work({action:'confirm',item,clubId:requested,chatId})
-          ),'primary'));
+          if(booking.canConfirm)section.append(button('Подтвердить поступление',()=>confirmPayment(rubles(booking.amountCents),{action:'confirm',item,clubId:requested,chatId}),'primary'));
         };
         const selected=registry.selectedBooking;
         if(selected&&!items.some(x=>x.bookings?.some(b=>b.id===selected.id))){
@@ -2113,7 +2145,7 @@
             if(x.hasReceipt)row.append(button('Посмотреть чек',()=>showReceipt(x.id,requested,chatId),'secondary'));
             if(x.canDecide){
               row.append(button('Подтвердить поступление',()=>{
-                confirmDeal('Подтвердить получение '+x.amount.toLocaleString('ru-RU')+' ₽?','Подтвердить','primary',()=>work({action:'confirm',item:x.id,clubId:requested,chatId}));
+                confirmPayment(x.amount.toLocaleString('ru-RU')+' ₽',{action:'confirm',item:x.id,clubId:requested,chatId});
               },'primary'),button('Не поступило',()=>work({action:'reject',item:x.id,clubId:requested,chatId}),'danger'));
             }
           }else if(!x.bookingPaused){
