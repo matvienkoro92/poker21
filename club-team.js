@@ -1497,8 +1497,12 @@
     return trigger;
   }
   async function api(body){
-    const res=await fetch('./api/club-team',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':window.Telegram?.WebApp?.initData||''},body:JSON.stringify(body)});
-    const value=await res.json();if(!res.ok)throw Object.assign(Error(value.error||'Не удалось загрузить кабинет.'),{status:res.status});return value;
+    let res;
+    try{res=await fetch('/api/club-team',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':window.Telegram?.WebApp?.initData||''},body:JSON.stringify(body)});}catch{throw Error('Нет связи с кабинетом.');}
+    let value;
+    try{value=await res.json();}catch{throw Object.assign(Error('Кабинет вернул некорректный ответ (HTTP '+res.status+').'),{status:res.status});}
+    if(!value||typeof value!=='object')throw Error('Некорректный ответ кабинета.');
+    if(!res.ok)throw Object.assign(Error(value.error||'Не удалось загрузить кабинет.'),{status:res.status});return value;
   }
   function section(title,container){
     const el=document.createElement('details');
@@ -2453,7 +2457,17 @@
     const issuing=['owner','staff','revoke','create-club','rename-club'].includes(body.action);
     if(issuing){issuerBody.inert=true;issuerStatus.textContent='Выполняем…';}
     try{
-      const result=body.action==='status'&&!window.Telegram?.WebApp?.initData?{memberships:[]}:await api(body);
+      const creatingInvite=body.action==='staff'||body.action==='owner';
+      let result;
+      if(creatingInvite){
+        const requestId=crypto.randomUUID();
+        try{result=await api({...body,requestId});}
+        catch(error){
+          if(error.status>=400&&error.status<500)throw error;
+          result=await api({action:'issued-key-result',requestId}).catch(()=>null);
+          if(!result?.key)throw Error('Не удалось подтвердить создание ключа. Проверьте приглашения в списке клубов.');
+        }
+      }else result=body.action==='status'&&!window.Telegram?.WebApp?.initData?{memberships:[]}:await api(body);
       if(body.action==='activate')checkedWriteAccessOnEntry=true;
       const writeAccess=body.action==='activate'?await inviteNotificationAccess(window.Telegram?.WebApp):null;
       if(registryAction){
@@ -2464,7 +2478,12 @@
         showNotice(body.action==='confirm'?'Сделка проведена':body.action==='recheck'?'Запрошена повторная проверка с прежним чеком.':body.action==='remind'?'Напоминание отправлено клубу.':'Готово.');
         return;
       }
-      data=result.memberships?result:await api({action:'status'});
+      if(result.memberships)data=result;
+      else if(!creatingInvite)data=await api({action:'status'});
+      else {
+        const club=data.directory.find(c=>c.clubId===body.clubId);
+        if(club)Object.assign(club,{creditCents:result.creditCents,takingFeeBps:result.takingFeeBps});
+      }
       await render(result.key,result.selectedClubId?{...body,clubId:result.selectedClubId}:body);
       if(issuing&&clubList.open)await clubList.ontoggle();
       if(body.action==='status'||result.key)status.textContent='';else showNotice(body.action==='remind'?'Напоминание отправлено клубу.':'Готово.');
