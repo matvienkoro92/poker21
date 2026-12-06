@@ -517,16 +517,20 @@
   const confirmationSummary=pendingConfirmations.querySelector('summary');
   const confirmationContent=node('div','');
   confirmationContent.setAttribute('aria-live','polite');
+  let confirmationAttempted=false;
+  let confirmationsLoadedAt=0;
   const confirmationRefresh=button('Обновить',loadPendingConfirmations);
   pendingConfirmations.append(confirmationContent,confirmationRefresh);
-  pendingConfirmations.addEventListener('toggle',()=>{if(pendingConfirmations.open)loadPendingConfirmations();});
+  pendingConfirmations.addEventListener('toggle',()=>{if(pendingConfirmations.open && Date.now()-confirmationsLoadedAt>30000)loadPendingConfirmations();});
 
   async function loadPendingConfirmations(){
     if(pendingConfirmations.hidden||confirmationRefresh.disabled)return;
+    confirmationAttempted=true;
     confirmationRefresh.disabled=true;
     confirmationContent.textContent='Загрузка…';
     try{
       const {deals}=await api({action:'pending-club-confirmations'});
+      confirmationsLoadedAt=Date.now();
       confirmationSummary.textContent='Ждут подтверждения · '+deals.length;
       confirmationContent.replaceChildren();
       if(!deals.length)confirmationContent.append(node('p','Сделок на подтверждении нет.'));
@@ -548,6 +552,8 @@
         confirmationContent.append(row);
       }
     }catch(e){
+      confirmationsLoadedAt=0;
+      confirmationSummary.textContent='Ждут подтверждения';
       confirmationContent.textContent=e.message;
     }finally{
       confirmationRefresh.disabled=false;
@@ -1503,7 +1509,7 @@
     let res;
     try{res=await fetch('/api/club-team',{signal,method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':window.Telegram?.WebApp?.initData||''},body:JSON.stringify(body)});}catch{if(signal?.aborted)throw Error('Время ожидания истекло. Проверьте статус брони перед повторной отправкой.');throw Error('Нет связи с кабинетом.');}
     let value;
-    try{value=await res.json();}catch{throw Object.assign(Error('Кабинет вернул некорректный ответ (HTTP '+res.status+').'),{status:res.status});}
+    try{value=await res.json();}catch{throw Object.assign(Error(res.status===403?'Сервер отклонил запрос (HTTP 403).':'Кабинет вернул некорректный ответ (HTTP '+res.status+').'),{status:res.status});}
     if(!value||typeof value!=='object')throw Error('Некорректный ответ кабинета.');
     if(!res.ok)throw Object.assign(Error(value.error||'Не удалось загрузить кабинет.'),{status:res.status});return value;
   }
@@ -1713,7 +1719,7 @@
     issuer.hidden=!data.directory;
     clubList.hidden=weekly.hidden=manual.hidden=pendingConfirmations.hidden=broadcastPanel.hidden=!data.canInspectClubs;
     if(data.canInspectClubs)void loadBroadcastStatus();
-    if(data.canInspectClubs&&!confirmationSummary.textContent.includes(' · '))loadPendingConfirmations();
+    if(data.canInspectClubs&&!confirmationAttempted)loadPendingConfirmations();
     if(!data.directory){
       issuedInvite=null;
       issuerBody.replaceChildren();
