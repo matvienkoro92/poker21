@@ -229,3 +229,14 @@ test('club deal updates deliver each original receipt privately to both platform
   }
   assert.equal(serialize(item,item,null,'17 000 ₽'),'');
 });
+
+test('confirmed transfer shows each group its own recorded balance change',()=>{
+  const {messages}=require('../lib/financial-outbox');
+  const event={kind:'deal',ownerAfter:-8000,payerAfter:3100,item:{
+    currency:'usd',amountCents:3000,owner:{name:'A',chatId:'-1'},payer:{name:'B',chatId:'-2'},
+    balanceOperation:{feeCents:100,ownerDeltaCents:-3000,payerDeltaCents:2900}
+  }};
+  const rows=messages(event);
+  assert.match(rows.find(row=>row.chat_id==='-1').text,/^🟢 Входящий перевод[\s\S]*было −50 \$ → стало −80 \$/);
+  assert.match(rows.find(row=>row.chat_id==='-2').text,/^🔴 Исходящий перевод[\s\S]*было 2 \$ → стало 31 \$/);
+});
