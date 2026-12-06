@@ -209,3 +209,23 @@ test('minute recovery completes only due cabinet transfers and skips acknowledge
   assert.equal(sent.length, 10);
   assert.deepEqual([...f.due.keys()], ['test','merge:cabinet:future']);
 });
+
+test('club deal updates deliver each original receipt privately to both platform owners once',async()=>{
+  const {serialize,ownerIds}=require('../lib/club-deal-owner-updates');
+  const previous={id:'booking',status:'claimed',payer:{name:'Плательщик'},owner:{name:'Получатель'}};
+  const item={...previous,status:'paid'};
+  for(const source of [{cabinetReceipt:'saved-file'},{fromChat:'-100123',fromMessage:91}]){
+    const event=JSON.parse(serialize(previous,item,{kind:'sender-receipt',sender:'123',...source},'17 000 ₽'));
+    const f=fixture(),sent=[];
+    f.values.set(PREFIX+event.id,JSON.stringify(event));
+    const opts={redis:f.redis,eventId:event.id,send:async body=>{sent.push(body);return {ok:true,result:{message_id:17}};}};
+    await drain(opts);await drain(opts);
+    assert.deepEqual(sent.map(body=>body.chat_id),ownerIds);
+    for(const body of sent){
+      assert.match(body.text,/Плательщик → Получатель/);
+      if(source.cabinetReceipt)assert.equal(body.cabinetReceipt,source.cabinetReceipt);
+      else assert.deepEqual([body.from_chat_id,body.message_id,body.copyReceipt],['-100123',91,true]);
+    }
+  }
+  assert.equal(serialize(item,item,null,'17 000 ₽'),'');
+});
