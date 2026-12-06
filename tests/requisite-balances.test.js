@@ -426,8 +426,15 @@ test('balance menu only shows history and a return to the main menu', () => {
 test('history lets the user choose a Moscow week and separates both ledgers', async () => {
   const calls = [];
   const context = vm.createContext({
-    getChatBalance: async (_, limit) => { assert.equal(limit, 0); return { history: [{ timestamp: '2026-09-06T21:30:00Z', actor: 'main' }] }; },
+    getChatBalance: async (_, limit) => { assert.ok([0,-1].includes(limit)); return { history: [{ timestamp: '2026-09-06T21:30:00Z', actor: 'main' }] }; },
     getPaymentBalanceHistory: async (_, limit) => { assert.equal(limit, Infinity); return [{ timestamp: '2026-09-06T20:30:00Z', actor: 'payment' }]; },
+    ledgerPeer:()=> 'club-380971', mainLedgerAccount:()=>'-5039325285',
+    isRedisConfigured:()=>true,
+    require: path=>path.endsWith('club-credit')?{directAccounts:new Map()}:path.endsWith('club-transfers')?{history:'transfers'}:{fillDealBalances:async()=>{}},
+    redisPipeline:async()=>[{result:['paymentRub','rub'].map(account=>JSON.stringify({
+      account,clubId:'333880',to:'380971',fromName:'PPC',toName:'BRO',amount:1000000,
+      recipientAfter:1200000,at:Date.parse('2026-09-06T20:59:00Z')
+    }))}],
     formatBalanceOwner: () => 'клуба',
     formatBalanceHistoryEntry: entry => entry.actor,
     telegram: async (_, body) => { calls.push(body); return { ok: true }; },
@@ -447,6 +454,13 @@ test('history lets the user choose a Moscow week and separates both ledgers', as
   assert.match(calls[3].text, /История реквизитов/);
   assert.doesNotMatch(calls[3].text, /Текущий баланс/);
   assert.ok(calls[3].reply_markup.inline_keyboard.flat().some(button => button.callback_data === 'clubexport:payment:2026-08-31'));
+  for(const [account,heading] of [['main','Текущий баланс'],['payment','Реквизиты']]){
+    await context.sendChatBalanceHistory('-5039325285',{type:'union'},1,'2026-08-31',0,account);
+    const text=calls.at(-1).text;
+    assert.ok(text.includes('<b>'+heading+'</b>\nPPC → BRO'));
+    assert.equal(text.split('PPC → BRO').length,2);
+    assert.ok(text.includes('2 000 ₽ → 12 000 ₽'));
+  }
 });
 
 test('balance timestamps use Moscow time with an explicit label', () => {
