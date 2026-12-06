@@ -11,7 +11,7 @@ function fixture() {
   const redis = async commands => commands.map(([cmd, key, ...args]) => {
     let result;
     if (cmd === 'ZRANGEBYSCORE') result = [...due].filter(([, time]) => time <= Number(args[1])).map(([id]) => id);
-    else if (cmd === 'ZSCAN') result = ['0', [...due].filter(([id]) => id.startsWith('merge:cabinet:')).flatMap(([id, time]) => [id, String(time)])];
+    else if (cmd === 'ZSCAN') result = ['0', [...due].flatMap(([id, time]) => [id, String(time)])];
     else if (cmd === 'GET') result = values.get(key) || null;
     else if (cmd === 'SET') {
       result = args.includes('NX') && values.has(key) ? null : 'OK';
@@ -198,7 +198,7 @@ test('minute recovery completes only due cabinet transfers and skips acknowledge
   }
   f.due.set('merge:cabinet:future', 60000);
   const sent = [];
-  const options = {redis:f.redis, now:()=>100, cabinetMergesOnly:true, send:async message=>{
+  const options = {redis:f.redis, now:()=>100, minuteRecovery:true, send:async message=>{
     sent.push(message.chat_id);
     return {ok:true, result:{message_id:sent.length}};
   }};
@@ -239,8 +239,11 @@ test('confirmed transfer shows each group its own recorded balance change',()=>{
   assert.ok(messages(event).every(row=>!String(row.chat_id).startsWith('-')));
   event.groupChats={payer:'-2',owner:'-1'};
   const rows=messages(event);
-  assert.match(rows.find(row=>row.chat_id==='-1').text,/^🟢 Входящий перевод[\s\S]*было −50 \$ → стало −80 \$/);
-  assert.match(rows.find(row=>row.chat_id==='-2').text,/^🔴 Исходящий перевод[\s\S]*было 2 \$ → стало 31 \$/);
+  const incoming=rows.find(row=>row.chat_id==='-1');
+  assert.equal(incoming.parse_mode,'HTML');
+  assert.deepEqual(incoming.reply_markup.inline_keyboard,[[{text:'Операции этой недели',callback_data:'balmenu:payment:current-week'}]]);
+  assert.equal(incoming.text,'🟢 Входящий перевод подтверждён\n💸 <b>30 $</b>\n🏷️ B → A\n\n⚖️ было <b>−50 $</b> → стало <b>−80 $</b>');
+  assert.match(rows.find(row=>row.chat_id==='-2').text,/^🔴 Исходящий перевод[\s\S]*было <b>2 \$<\/b> → стало <b>31 \$<\/b>/);
 });
 
 test('retry of a confirmed deal only retries the outstanding group delivery',async()=>{
@@ -256,4 +259,23 @@ test('retry of a confirmed deal only retries the outstanding group delivery',asy
   }};
   await drain(options);await drain(options);await drain(options);
   assert.deepEqual(sent.filter(chat=>chat.startsWith('-')),['-2','-1','-1']);
+});
+
+test('confirmation bypasses the backlog and minute recovery retries only the missing owner',async()=>{
+  const f=fixture(), id='withdrawal-daily:recent', sent=[];
+  for(let i=0;i<12;i++)f.due.set('older:'+i,0);
+  f.values.set(PREFIX+id,JSON.stringify({kind:'withdrawal-daily',confirmedAt:100,rows:[]}));
+  f.due.set(id,100);
+  let clock=100;
+  const options={redis:f.redis,now:()=>clock,send:async body=>{
+    sent.push(body.chat_id);
+    if(clock===100&&body.chat_id==='5053253480')return {ok:false,error_code:429};
+    return {ok:true,result:{message_id:9}};
+  }};
+  await drain({...options,eventId:id});
+  assert.deepEqual(sent,['388008256','5053253480']);
+  clock=120100;
+  await drain({...options,minuteRecovery:true});
+  assert.deepEqual(sent,['388008256','5053253480','5053253480']);
+  assert.ok(f.values.has(PREFIX+id+':delivered'));
 });
