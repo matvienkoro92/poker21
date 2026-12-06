@@ -744,8 +744,14 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 #desk-team [aria-expanded=true] .requisites-expand-hint {display:none}
 
 #desk-team .requisite-toolbar {
-  padding:6px 10px;border:1px solid var(--rule);border-radius:12px;
-  background:var(--desk-entry);
+  padding:6px 10px;border:1px solid #6b9e83;border-radius:12px;
+  background:#1d4234;
+}
+#desk-team .requisite-toolbar button[aria-haspopup="dialog"]:enabled {
+  background:#365e49;border-color:#80ad91;color:#f2fff4;
+}
+#desk-team #club-requisite-list .requisite-preview .offer-claim:enabled {
+  background:#8acba2;border:1px solid #abdfbc;color:#132d20;
 }
 #desk-team .requisite-toolbar [aria-controls="club-requisite-list"]::after {
   width:9px;height:9px;border-width:0 3px 3px 0;color:var(--desk-edge);flex:none;
