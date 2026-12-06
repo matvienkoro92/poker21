@@ -229,3 +229,31 @@ test('club deal updates deliver each original receipt privately to both platform
   }
   assert.equal(serialize(item,item,null,'17 000 ₽'),'');
 });
+
+test('confirmed transfer shows each group its own recorded balance change',()=>{
+  const {messages}=require('../lib/financial-outbox');
+  const event={kind:'deal',ownerAfter:-8000,payerAfter:3100,item:{
+    currency:'usd',amountCents:3000,owner:{name:'A',chatId:'-1'},payer:{name:'B',chatId:'-2'},
+    balanceOperation:{feeCents:100,ownerDeltaCents:-3000,payerDeltaCents:2900}
+  }};
+  assert.ok(messages(event).every(row=>!String(row.chat_id).startsWith('-')));
+  event.groupChats={payer:'-2',owner:'-1'};
+  const rows=messages(event);
+  assert.match(rows.find(row=>row.chat_id==='-1').text,/^🟢 Входящий перевод[\s\S]*было −50 \$ → стало −80 \$/);
+  assert.match(rows.find(row=>row.chat_id==='-2').text,/^🔴 Исходящий перевод[\s\S]*было 2 \$ → стало 31 \$/);
+});
+
+test('retry of a confirmed deal only retries the outstanding group delivery',async()=>{
+  const f=fixture(), id='deal:retry', sent=[];
+  const item={amountCents:100,owner:{id:'a',name:'A'},payer:{id:'b',name:'B'},
+    balanceOperation:{feeCents:0,ownerDeltaCents:-100,payerDeltaCents:100}};
+  f.values.set(PREFIX+id,JSON.stringify({kind:'deal',item,groupChats:{owner:'-1',payer:'-2'},ownerAfter:0,payerAfter:100}));
+  f.values.set('poker21:club-cabinet:access:v1',JSON.stringify({clubs:{a:{owner:'11'},b:{owner:'22'}}}));
+  const options={redis:f.redis,eventId:id,send:async body=>{
+    sent.push(body.chat_id);
+    if(body.chat_id==='-1'&&sent.filter(chat=>chat==='-1').length===1)return {ok:false,error_code:429};
+    return {ok:true,result:{message_id:9}};
+  }};
+  await drain(options);await drain(options);await drain(options);
+  assert.deepEqual(sent.filter(chat=>chat.startsWith('-')),['-2','-1','-1']);
+});
