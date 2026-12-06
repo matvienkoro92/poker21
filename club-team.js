@@ -1496,9 +1496,9 @@
     dialog.addEventListener('close',()=>{error.textContent='';});
     return trigger;
   }
-  async function api(body){
+  async function api(body,signal){
     let res;
-    try{res=await fetch('/api/club-team',{method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':window.Telegram?.WebApp?.initData||''},body:JSON.stringify(body)});}catch{throw Error('Нет связи с кабинетом.');}
+    try{res=await fetch('/api/club-team',{signal,method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':window.Telegram?.WebApp?.initData||''},body:JSON.stringify(body)});}catch{if(signal?.aborted)throw Error('Время ожидания истекло. Проверьте статус брони перед повторной отправкой.');throw Error('Нет связи с кабинетом.');}
     let value;
     try{value=await res.json();}catch{throw Object.assign(Error('Кабинет вернул некорректный ответ (HTTP '+res.status+').'),{status:res.status});}
     if(!value||typeof value!=='object')throw Error('Некорректный ответ кабинета.');
@@ -2380,11 +2380,19 @@
     else if(send&&send.dataset.originalLabel)send.textContent=send.dataset.originalLabel;
   }
   function receiptControl(item,clubId,chatId,caption){
-    const control=node('label','');
-    control.className='booking-receipt-control';
-    const text=node('span',caption);
-    text.dataset.receiptSend='';
-    text.dataset.originalLabel=caption;
+    const control=button(caption,()=>{
+      const dialog=document.createElement('dialog');
+      dialog.className='club-transfer-dialog';
+      dialog.setAttribute('aria-label',caption);
+      dialog.append(node('h3',caption),node('p','Выберите JPG, PNG или PDF до 2 МБ.'),picker,
+        button('Закрыть',()=>dialog.close()));
+      dialog.onclose=()=>dialog.remove();
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+    control.className='booking-send';
+    control.dataset.receiptSend='';
+    control.dataset.originalLabel=caption;
     const picker=document.createElement('input');
     picker.type='file';
     picker.accept='image/jpeg,image/png,application/pdf';
@@ -2395,15 +2403,24 @@
       if(row)renderReceiptFeedback(row,state);
     };
     picker.setAttribute('aria-label',caption);
-    control.append(text,picker);
+
     picker.onchange=async()=>{
       const file=picker.files[0];
       picker.value='';
       if(!file||receiptFeedback.get(item)?.pending)return;
+      picker.closest('dialog')?.close();
       if(file.size>2097152){
         const size=(Math.ceil(file.size*100/1048576)/100).toLocaleString('ru-RU');
         update('Чек не отправлен: файл слишком большой ('+size+' МБ). Максимум — 2 МБ. Сожмите файл или нажмите «Отправить чек» и выберите файл меньшего размера.',false,true);
         return;
+      }
+      if(!file.size){update('Выбран пустой файл. Выберите другой чек.');return;}
+      const mime=file.type.toLowerCase();
+      const extension=file.name.split('.').pop().toLowerCase();
+      const receiptType=(!mime||mime==='application/octet-stream')
+        ? ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',pdf:'application/pdf'})[extension] : mime;
+      if(!['image/jpeg','image/png','application/pdf'].includes(receiptType)){
+        update('Выберите чек в формате JPG, PNG или PDF.');return;
       }
       if(busy){update('Дождитесь завершения текущего действия и выберите чек ещё раз.');return;}
       busy=true;
@@ -2413,15 +2430,19 @@
           const reader=new FileReader();
           reader.onload=()=>resolve(reader.result);
           reader.onerror=reader.onabort=()=>reject(Error('Не удалось прочитать файл. Выберите чек ещё раз.'));
-          reader.readAsDataURL(file);
+          reader.readAsDataURL(file.slice(0,file.size,receiptType));
         });
         update('Загружаем чек…',true);
-        await api({action:'paid',item,clubId,chatId,receipt});
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),45000);
+        try{await api({action:'paid',item,clubId,chatId,receipt},controller.signal);}
+        finally{clearTimeout(timeout);}
         update('Чек отправлен. Ждём подтверждения клуба.');
       }catch(e){
         update(e.message||'Не удалось подтвердить отправку. Обновите карточку.');
       }finally{
-        try{await refreshVisibleList?.(true);}finally{busy=false;}
+        busy=false;
+        await refreshVisibleList?.(true);
       }
     };
     return control;
