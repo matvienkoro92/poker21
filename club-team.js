@@ -1156,6 +1156,9 @@
   function bookingInstruction(x){
     if(!x.taker||x.rejected||x.canRecheck)return '';
     const amount=rubles(Math.round(x.amount*100)),deadline=bookingDeadline(x.expiresAt);
+    if(x.receiptRequired&&x.paymentStage==='awaiting_receipt')return x.mine?'Вы запросили чек у плательщика.':'Получатель запросил чек. Прикрепите его к этой заявке.';
+    if(x.paymentDisputed)return 'Получатель сообщил, что деньги не поступили. Требуется сверка администратора.';
+    if(x.paymentReported&&x.paymentStage==='awaiting_receipt')return x.mine?(x.peer||'Плательщик')+' сообщил об оплате. Ждём чек. Проверьте поступление '+amount+'.':'Оплату отметили. Прикрепите чек, когда он будет доступен.';
     if(x.mine){
       const payer=x.peer||'Клуб';
       if(x.canDecide)return payer+' отметил оплату. Проверьте поступление '+amount+'.';
@@ -2144,7 +2147,7 @@
               if(x.canMarkPaid)actions.append(button('Отметить оплату без чека',()=>work({action:'paid',item:x.id,clubId:requested,chatId})));
               if(x.canExtend)actions.append(button('Продлить'+bookingDeadline(Number(x.expiresAt)+3600000),()=>work({action:'extend',item:x.id,clubId:requested,chatId})));
               const cancel=button('Отменить бронь',()=>work({action:'cancel',item:x.id,clubId:requested,chatId}));
-              cancel.className='booking-cancel';actions.append(cancel);row.append(actions);
+              cancel.className='booking-cancel';if(!x.paymentReported)actions.append(cancel);row.append(actions);
             }
             if(x.hasReceipt)row.append(button('Посмотреть чек',()=>showReceipt(x.id,requested,chatId),'secondary'));
             if(x.canDecide){
@@ -2174,6 +2177,7 @@
             }
             row.append(contact);
           }
+          if(x.canReportPaid)row.append(button('Я оплатил, не могу прикрепить чек (экстренный случай)',()=>work({action:'report-paid',item:x.id,clubId:requested,chatId}),'secondary'));
           renderReceiptFeedback(row,receiptFeedback.get(x.id));
           next.append(row);
         }
@@ -2469,7 +2473,7 @@
         bookingFeedback.textContent='Бронируем…';
       }
     }
-    const registryAction=['resume','split','take','remove','cancel','paid','remind','recheck','reject','confirm'].includes(body.action);
+    const registryAction=['resume','split','take','remove','cancel','paid','remind','recheck','reject','confirm','report-paid'].includes(body.action);
     busy=true;if(!registryAction)box.inert=true;
     box.querySelector('[data-status-retry]')?.remove();
     const inviteError=body.action==='activate'?box.querySelector('[data-invite-error]'):null;

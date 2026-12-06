@@ -40,6 +40,29 @@ test('cabinet settles a claim with a receipt, retry or cancellation using the au
   await call('a','confirm');assert.equal(item.paymentActor.id,'222');assert.equal(item.paymentActor.username,'@manager_b');assert.equal(item.confirmationActor.id,'111');assert.equal(item.confirmationActor.username,'@manager_a');await assert.rejects(call('a','confirm'));
   await assert.rejects(call('b','remind'));assert.equal(settlements,1);
   item={...item,status:'claimed'};await call('b','cancel');assert.equal(item.status,'open');assert.equal(item.payer,undefined);
+  item={id:'test',status:'claimed',owner:{id:'a',chatId:'a'},payer:{id:'b',chatId:'b'},amountCents:130000,claimExpiresAt:Date.now()+60000};
+  await assert.rejects(call('a','report-paid'));
+  await assert.rejects(call('c','report-paid'));
+  await call('b','report-paid');
+  const reportedAt=item.paymentReportedAt;
+  assert.ok(reportedAt);
+  assert.equal(item.claimExpiresAt,undefined);
+  assert.equal(item.paymentActor.id,'222');
+  await call('b','report-paid');
+  assert.equal(item.paymentReportedAt,reportedAt);
+  await assert.rejects(call('b','cancel'));
+  await call('a','reject');
+  assert.ok(item.paymentDisputedAt);
+  assert.equal(item.status,'awaiting_receipt');
+  const pending=structuredClone(item);
+  await call('a','confirm');
+  await assert.rejects(call('a','confirm'));
+  item=pending;
+  await call('b','paid',{receipt});
+  assert.equal(item.paymentReportedAt,reportedAt);
+  assert.equal(item.status,'paid');
+  await call('a','confirm');
+
 });
 
 
