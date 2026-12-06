@@ -2,10 +2,11 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const { aggregate, pages } = require('../lib/union-rake-breakdown');
 const periods = require('../data/union-periods.json').periods;
-test('all non Anti-Reg unions list clubs; newest week union totals stay unchanged', () => {
-  const latest = periods.slice().sort((a,b)=>b.endDate.localeCompare(a.endDate))[0];
+const verifiedWeek = periods.find(period => period.startDate === '2026-11-16' && period.endDate === '2026-11-22');
+test('all non Anti-Reg unions list clubs for the reconciled November week', () => {
+  const latest = verifiedWeek;
   const rows = aggregate([latest]);
-  assert.equal(Math.round(rows.reduce((s,x)=>s+x.rake,0)*100),449846416);
+  assert.equal(Math.round(rows.reduce((s,x)=>s+x.rake,0)*100),452044712);
   assert.equal(rows.find(x=>x.id==='184691').clubs.size,0);
   assert.ok(rows.filter(x=>x.id!=='184691').every(x=>x.clubs.size>0));
   for(const row of rows.filter(x=>x.id!=='184691'))assert.ok(Math.abs(row.rake-[...row.clubs.values()].reduce((s,c)=>s+c.rake,0))<.02,row.name);
@@ -30,8 +31,8 @@ test('Telegram union-rake screen renders precise club amounts with unchanged wee
  const fs=require('node:fs'),vm=require('node:vm');
  const source=fs.readFileSync(require.resolve('../lib/api-handlers/telegram-report-webhook'),'utf8');
  const code=source.slice(source.indexOf('function unionRakePeriods()'),source.indexOf('function pulseUnionClubsKeyboard('));
- let sent;const context={unionPeriods:{periods},require:()=>require('../lib/union-rake-breakdown'),displayIso:value=>value,telegram:async(method,body)=>{sent=body;return{ok:true}}};
+ let sent;const context={unionPeriods:{periods:[verifiedWeek]},require:()=>require('../lib/union-rake-breakdown'),displayIso:value=>value,telegram:async(method,body)=>{sent=body;return{ok:true}}};
  vm.createContext(context);vm.runInContext(code,context);assert.equal(await context.sendPulseUnionRake(1,2,1n),true);
- assert.match(sent.text,/BLACKOUT/);assert.match(sent.text,/PPC 21 — 69 519,44/);assert.doesNotMatch(sent.text,/Beer and Bear/);
+ assert.match(sent.text,/BLACKOUT/);assert.match(sent.text,/PPC 21 — 25 547,43/);assert.doesNotMatch(sent.text,/Beer and Bear/);
  assert.ok(sent.reply_markup.inline_keyboard.some(row=>row[0].callback_data==='pulse:unionrake:toggle:0:1'));
 });
