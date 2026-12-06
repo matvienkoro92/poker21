@@ -279,3 +279,25 @@ test('confirmation bypasses the backlog and minute recovery retries only the mis
   assert.deepEqual(sent,['388008256','5053253480','5053253480']);
   assert.ok(f.values.has(PREFIX+id+':delivered'));
 });
+
+test('new cabinet merges notify only the affected club groups once, including on retry',async()=>{
+  const f=fixture(), id='merge:cabinet:groups', key=PREFIX+id;
+  const transfer={clubId:'a',clubName:'Alpha',groupIds:['-101','-102'],amount:-100,before:200,after:100};
+  const event={kind:'club-balance-merge',id,transfers:[transfer,{...transfer,currency:'usd'},
+    {...transfer,clubId:'b',clubName:'Beta',groupIds:['-103']}]};
+  const clubs={a:{owner:'11'},b:{owner:'22'}};
+  const {messages}=require('../lib/financial-outbox');
+  assert.deepEqual(messages(event,clubs).map(row=>row.chat_id),['11','22']);
+  event.notifyGroups=true;
+  f.values.set(key,JSON.stringify(event));
+  f.values.set('poker21:club-cabinet:access:v1',JSON.stringify({clubs}));
+  const sent=[];
+  const options={redis:f.redis,eventId:id,send:async body=>{
+    sent.push(body.chat_id);
+    if(body.chat_id==='-102'&&sent.filter(chat=>chat==='-102').length===1)return {ok:false,error_code:429};
+    if(body.chat_id==='-103')assert.doesNotMatch(body.text,/Alpha/);
+    return {ok:true,result:{message_id:7}};
+  }};
+  await drain(options);await drain(options);
+  assert.deepEqual(sent,['11','-101','-102','22','-103','-102']);
+});

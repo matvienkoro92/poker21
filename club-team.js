@@ -55,7 +55,7 @@
     dialog.addEventListener('cancel',event=>{if(close.disabled)event.preventDefault();});
     dialog.onclose=()=>dialog.remove();
     dialog.append(node('h3',balanceTransferButton.title),
-      node('p','Все текущие балансы реквизитов клубов перейдут в основные с сохранением знака. Владельцы получат отчёт в боте.'),
+      node('p','Все текущие балансы реквизитов клубов перейдут в основные с сохранением знака. Бот отправит отчёт владельцу и в привязанные группы каждого клуба, у которого изменился баланс.'),
       feedback,close,submit);
     document.body.append(dialog);
     dialog.showModal();
