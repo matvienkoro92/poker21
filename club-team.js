@@ -148,7 +148,7 @@
       }
       if(showTotals&&row.parentNode===body&&stats?.netAfterFeeCents){
         const text=clubBalancesText([name],[stats],true);
-        club.append(clubBalanceCopyButton('Скопировать баланс после комиссии · '+name,()=>text));
+        club.append(clubBalanceCopyButton('Скопировать итоговый баланс · '+name,()=>text));
       }
       addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
       addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
@@ -239,12 +239,14 @@
     const format=new Intl.NumberFormat('ru-RU',{useGrouping:false,maximumFractionDigits:2});
     const lines=[];
     clubs.forEach((name,index)=>{
-      const net=activity?.[index]?.netAfterFeeCents;
-      if(!net)return;
-      const rub=-net.rub,usd=-net.usd;
-      if(!includeZero&&!rub&&!usd)return;
-      const cells=[name.replace(/[\t\r\n]+/g,' '),rub?format.format(rub/100):usd?'':'0'];
-      if(usd)cells.push(format.format(usd/100));
+      const stats=activity?.[index];
+      const net=stats?.netAfterFeeCents;
+      const transfers=stats?.transferNetCents;
+      if(!net||!transfers)return;
+      const rub=0-net.rub-transfers.rub,usd=0-net.usd-transfers.usd;
+      if(!includeZero&&!rub&&!usd&&!transfers.rub&&!transfers.usd)return;
+      const cells=[name.replace(/[\t\r\n]+/g,' '),format.format(rub/100),format.format((0-transfers.rub)/100)];
+      if(usd||transfers.usd)cells.push(format.format(usd/100),format.format((0-transfers.usd)/100));
       lines.push(cells.join('\t'));
     });
     return lines.join('\n');
@@ -294,7 +296,7 @@
     search.placeholder='Поиск клуба';
     search.setAttribute('aria-label','Поиск клуба');
     let loaded,loadVersion=0,copyText='';
-    const copy=clubBalanceCopyButton('Скопировать балансы после комиссии',()=>copyText);
+    const copy=clubBalanceCopyButton('Скопировать итоговые балансы',()=>copyText);
     const searchRow=node('div','');
     searchRow.className='connected-clubs-search-row';
     searchRow.append(search,copy);
