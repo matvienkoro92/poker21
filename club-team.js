@@ -216,19 +216,19 @@
     }
   }
   function clubBalancesText(clubs,activity){
-    const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
-    const blocks=[];
+    const format=new Intl.NumberFormat('ru-RU',{useGrouping:false,maximumFractionDigits:2});
+    const lines=[];
     clubs.forEach((name,index)=>{
       const row=activity?.[index];
       if(!row?.placedCompletedCents||!row.takenCompletedCents)return;
-      const amounts=[];
-      for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
-        const cents=row.placedCompletedCents[currency]-row.takenCompletedCents[currency];
-        if(cents)amounts.push(format.format(cents/100).replace(/\u00a0/g,' ')+' '+symbol);
-      }
-      if(amounts.length)blocks.push(name+'\n'+amounts.join(' / '));
+      const balance=currency=>(row.placedCompletedCents[currency]||0)-(row.takenCompletedCents[currency]||0);
+      const rub=balance('rub'),usd=balance('usd');
+      if(!rub&&!usd)return;
+      const cells=[name.replace(/[\t\r\n]+/g,' '),rub?format.format(rub/100):''];
+      if(usd)cells.push(format.format(usd/100));
+      lines.push(cells.join('\t'));
     });
-    return blocks.join('\n\n');
+    return lines.join('\n');
   }
   let ownClubPeriod='current-week';
   async function openConnectedClubs(){
