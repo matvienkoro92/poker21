@@ -146,6 +146,10 @@
         open.className='connected-club-journal';
         club.append(open);
       }
+      if(showTotals&&row.parentNode===body&&stats?.netAfterFeeCents){
+        const text=clubBalancesText([name],[stats],true);
+        club.append(clubBalanceCopyButton('Скопировать баланс после комиссии · '+name,()=>text));
+      }
       addActivity(row,stats?.taken,stats?.takenCents,stats?.takenCompleted,stats?.takenCompletedCents,'taken');
       addActivity(row,stats?.placed,stats?.placedCents,stats?.placedCompleted,stats?.placedCompletedCents,'placed');
       if(completedOnly?paymentBalance:stats?.placedCompletedCents&&stats?.takenCompletedCents){
@@ -215,15 +219,31 @@
       select.options[index].text=name+' · '+format.format(start)+'–'+format.format(start+6*day);
     }
   }
-  function clubBalancesText(clubs,activity){
+  function clubBalanceCopyButton(title,getText){
+    const copy=button('⧉',async()=>{
+      const text=getText();
+      if(!text)return;
+      try{
+        await copyClubBalanceTable(text);
+        if(text===getText()){copy.textContent='✓';copy.setAttribute('aria-label','Скопировано');}
+      }catch{
+        window.prompt('Скопируйте балансы клубов',text);
+      }
+    });
+    copy.className='connected-clubs-copy';
+    copy.title=title;
+    copy.setAttribute('aria-label',title);
+    return copy;
+  }
+  function clubBalancesText(clubs,activity,includeZero=false){
     const format=new Intl.NumberFormat('ru-RU',{useGrouping:false,maximumFractionDigits:2});
     const lines=[];
     clubs.forEach((name,index)=>{
       const net=activity?.[index]?.netAfterFeeCents;
       if(!net)return;
       const rub=-net.rub,usd=-net.usd;
-      if(!rub&&!usd)return;
-      const cells=[name.replace(/[\t\r\n]+/g,' '),rub?format.format(rub/100):''];
+      if(!includeZero&&!rub&&!usd)return;
+      const cells=[name.replace(/[\t\r\n]+/g,' '),rub?format.format(rub/100):usd?'':'0'];
       if(usd)cells.push(format.format(usd/100));
       lines.push(cells.join('\t'));
     });
@@ -274,18 +294,7 @@
     search.placeholder='Поиск клуба';
     search.setAttribute('aria-label','Поиск клуба');
     let loaded,loadVersion=0,copyText='';
-    const copy=button('⧉',async()=>{
-      const text=copyText;
-      if(!text)return;
-      try{
-        await copyClubBalanceTable(text);
-        if(text===copyText){copy.textContent='✓';copy.setAttribute('aria-label','Скопировано');}
-      }catch{
-        window.prompt('Скопируйте балансы клубов',text);
-      }
-    });
-    copy.className='connected-clubs-copy';
-    copy.title='Скопировать балансы после комиссии';
+    const copy=clubBalanceCopyButton('Скопировать балансы после комиссии',()=>copyText);
     const searchRow=node('div','');
     searchRow.className='connected-clubs-search-row';
     searchRow.append(search,copy);

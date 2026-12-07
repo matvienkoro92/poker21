@@ -651,7 +651,7 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-dialog .connected-clubs-search {box-sizing:border-box;width:100%;margin:5px 0;padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--desk-entry);color:inherit;font:inherit}
 .connected-clubs-search-row {display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px;align-items:center;margin:5px 0}
 .connected-clubs-dialog .connected-clubs-search-row input {min-width:0;height:40px;margin:0}
-:is(#desk-team,.club-desk) .connected-clubs-search-row button.connected-clubs-copy {display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;min-height:0;margin:0;padding:0;font-size:22px;line-height:1}
+:is(#desk-team,.club-desk) .connected-clubs-dialog button.connected-clubs-copy {display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;min-height:0;margin:0;padding:0;font-size:22px;line-height:1}
 .connected-clubs-dialog:has(.connected-clubs-search) .connected-clubs-viewport {max-height:calc(86dvh - 135px)}
 .connected-clubs-period {width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:10px;background:#24372c;color:#eff5ef;font:inherit}
 .connected-clubs-table {width:100%;table-layout:fixed;border-spacing:0;font-size:clamp(12px,3.55vw,15px)}
