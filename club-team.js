@@ -219,10 +219,9 @@
     const format=new Intl.NumberFormat('ru-RU',{useGrouping:false,maximumFractionDigits:2});
     const lines=[];
     clubs.forEach((name,index)=>{
-      const row=activity?.[index];
-      if(!row?.placedCompletedCents||!row.takenCompletedCents)return;
-      const balance=currency=>(row.placedCompletedCents[currency]||0)-(row.takenCompletedCents[currency]||0);
-      const rub=balance('rub'),usd=balance('usd');
+      const net=activity?.[index]?.netAfterFeeCents;
+      if(!net)return;
+      const rub=-net.rub,usd=-net.usd;
       if(!rub&&!usd)return;
       const cells=[name.replace(/[\t\r\n]+/g,' '),rub?format.format(rub/100):''];
       if(usd)cells.push(format.format(usd/100));
