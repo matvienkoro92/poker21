@@ -53,6 +53,8 @@ const handlers = {
   "yandex-disk-play": () => require(path.join(handlersDir, "yandex-disk-play.js")),
 };
 
+const cabinetLedgerRoutes=new Set(['club-team','club-cabinet','booking-deadlines','financial-notifications','telegram-report-webhook']);
+
 module.exports = async function handler(req, res) {
   const segment = pathSegment(req);
   if (!segment || !handlers[segment]) {
@@ -62,6 +64,10 @@ module.exports = async function handler(req, res) {
   try {
     const fn = handlers[segment]();
     const handlerFn = typeof fn === "function" ? fn : fn.default || fn;
+    if(cabinetLedgerRoutes.has(segment)){
+      const {pipeline,isConfigured}=require('../lib/redis');
+      if(isConfigured())return await require('../lib/club-ledger-account').withCabinetLinks(pipeline,()=>handlerFn(req,res));
+    }
     await handlerFn(req, res);
   } catch (e) {
     console.error(e);
