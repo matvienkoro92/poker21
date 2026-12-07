@@ -274,16 +274,21 @@
     search.placeholder='Поиск клуба';
     search.setAttribute('aria-label','Поиск клуба');
     let loaded,loadVersion=0,copyText='';
-    const copy=button('Скопировать',async()=>{
+    const copy=button('⧉',async()=>{
       const text=copyText;
       if(!text)return;
       try{
         await copyClubBalanceTable(text);
-        if(text===copyText)copy.textContent='Скопировано';
+        if(text===copyText){copy.textContent='✓';copy.setAttribute('aria-label','Скопировано');}
       }catch{
         window.prompt('Скопируйте балансы клубов',text);
       }
     });
+    copy.className='connected-clubs-copy';
+    copy.title='Скопировать балансы после комиссии';
+    const searchRow=node('div','');
+    searchRow.className='connected-clubs-search-row';
+    searchRow.append(search,copy);
     function render(){
       if(!loaded)return;
       const {clubs,activity,withdrawalsUnavailable}=loaded;
@@ -310,14 +315,15 @@
     }
     search.addEventListener('input',render);
     period.addEventListener('change',load);
-    dialog.append(head,period,search,copy,content);clubsIcon.closest('.club-desk').append(dialog);
+    dialog.append(head,period,searchRow,content);clubsIcon.closest('.club-desk').append(dialog);
     dialog.onclose=()=>dialog.remove();dialog.showModal();
     async function load(){
       const version=++loadVersion;
       loaded=null;
       copyText='';
       copy.disabled=true;
-      copy.textContent='Скопировать';
+      copy.textContent='⧉';
+      copy.setAttribute('aria-label',copy.title);
       content.textContent='Загружаем клубы…';
       try{
         const result=await api({action:'public-club-list',period:period.value});
