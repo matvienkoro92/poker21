@@ -154,10 +154,12 @@
         total.className='connected-clubs-net';
         const afterFee=node('div','');
         afterFee.className='connected-clubs-net';
+        const reversed=[];
         for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
           const cents=completedOnly?paymentBalance[currency]:taken[currency]-placed[currency];
           if(currency==='usd'&&!cents&&(completedOnly||!placed.usd&&!taken.usd))continue;
           const amount=cents/100;
+          reversed.push(netFormat.format(-amount).replace(/\u00a0/g,' ')+' '+symbol);
           const value=node('strong',netFormat.format(amount)+'\u00a0'+symbol);
           if(amount)value.className=amount<0?'connected-clubs-net--negative':'connected-clubs-net--positive';
           const label=amount<0?'Я должен':amount>0?'Мне должны':'Итого';
@@ -171,6 +173,19 @@
         }
         if(afterFee.childElementCount)row.cells[1].append(afterFee);
         row.cells[2].append(total);
+        if(showTotals&&row.parentNode===body){
+          const copy=button('Скопировать',async()=>{
+            const text=name+'\n'+reversed.join(' / ');
+            try{
+              await navigator.clipboard.writeText(text);
+              copy.textContent='Скопировано';
+            }catch{
+              window.prompt('Скопируйте название и баланс клуба',text);
+            }
+          });
+          copy.className='connected-club-journal';
+          club.append(copy);
+        }
       }
     }
     for(const [index,name] of clubs.entries())addClubRow(body.insertRow(),name,activity?.[index]);
