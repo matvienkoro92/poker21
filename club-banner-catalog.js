@@ -31,12 +31,12 @@ const SCHEDULE_BANNERS = {
 };
 
 const evening = {
-  mon: { title: 'Мэджик', buyIn: 500, guarantee: 200000 },
-  tue: { title: 'Турнир тракториста', buyIn: 300, guarantee: 150000, rebuy: 300, addon: 500, comboMinimum: 'каре' },
-  wed: { title: 'Боевой касарь', format: 'ПКО', buyIn: 1000, guarantee: 250000 },
-  thu: { title: 'Мэджик за 300 ₽', buyIn: 300, guarantee: 100000 },
-  fri: { title: 'Нокаут', buyIn: 500, guarantee: 200000 },
-  sat: { title: 'Фаст-трек', format: 'Прогрессивный нокаут', buyIn: 1000, guarantee: 150000 },
+  mon: { title: 'Мэджик', buyIn: 500, guarantee: 220000 },
+  tue: { title: 'Турнир тракториста', buyIn: 300, guarantee: 170000, rebuy: 300, addon: 500, comboMinimum: 'каре' },
+  wed: { title: 'Боевой касарь', format: 'ПКО', buyIn: 1000, guarantee: 275000 },
+  thu: { title: 'Мэджик за 300 ₽', buyIn: 300, guarantee: 130000 },
+  fri: { title: 'Нокаут', buyIn: 500, guarantee: 220000 },
+  sat: { title: 'Фаст-трек', format: 'Прогрессивный нокаут', buyIn: 1000, guarantee: 175000 },
   sun: { title: 'Волшебный пятак', format: 'KO Progressive', buyIn: 5000, guarantee: 500000 },
 };
 for (const [day, tournament] of Object.entries(evening)) {
