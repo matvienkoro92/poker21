@@ -154,12 +154,10 @@
         total.className='connected-clubs-net';
         const afterFee=node('div','');
         afterFee.className='connected-clubs-net';
-        const reversed=[];
         for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
           const cents=completedOnly?paymentBalance[currency]:taken[currency]-placed[currency];
           if(currency==='usd'&&!cents&&(completedOnly||!placed.usd&&!taken.usd))continue;
           const amount=cents/100;
-          reversed.push(netFormat.format(-amount).replace(/\u00a0/g,' ')+' '+symbol);
           const value=node('strong',netFormat.format(amount)+'\u00a0'+symbol);
           if(amount)value.className=amount<0?'connected-clubs-net--negative':'connected-clubs-net--positive';
           const label=amount<0?'Я должен':amount>0?'Мне должны':'Итого';
@@ -173,19 +171,6 @@
         }
         if(afterFee.childElementCount)row.cells[1].append(afterFee);
         row.cells[2].append(total);
-        if(showTotals&&row.parentNode===body){
-          const copy=button('Скопировать',async()=>{
-            const text=name+'\n'+reversed.join(' / ');
-            try{
-              await navigator.clipboard.writeText(text);
-              copy.textContent='Скопировано';
-            }catch{
-              window.prompt('Скопируйте название и баланс клуба',text);
-            }
-          });
-          copy.className='connected-club-journal';
-          club.append(copy);
-        }
       }
     }
     for(const [index,name] of clubs.entries())addClubRow(body.insertRow(),name,activity?.[index]);
@@ -230,6 +215,21 @@
       select.options[index].text=name+' · '+format.format(start)+'–'+format.format(start+6*day);
     }
   }
+  function clubBalancesText(clubs,activity){
+    const format=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,signDisplay:'exceptZero'});
+    const blocks=[];
+    clubs.forEach((name,index)=>{
+      const row=activity?.[index];
+      if(!row?.placedCompletedCents||!row.takenCompletedCents)return;
+      const amounts=[];
+      for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
+        const cents=row.placedCompletedCents[currency]-row.takenCompletedCents[currency];
+        if(cents)amounts.push(format.format(cents/100).replace(/\u00a0/g,' ')+' '+symbol);
+      }
+      if(amounts.length)blocks.push(name+'\n'+amounts.join(' / '));
+    });
+    return blocks.join('\n\n');
+  }
   let ownClubPeriod='current-week';
   async function openConnectedClubs(){
     const dialog=node('dialog','');dialog.className='placement-editor connected-clubs-dialog';
@@ -245,7 +245,17 @@
     search.className='connected-clubs-search';
     search.placeholder='Поиск клуба';
     search.setAttribute('aria-label','Поиск клуба');
-    let loaded,loadVersion=0;
+    let loaded,loadVersion=0,copyText='';
+    const copy=button('Скопировать',async()=>{
+      const text=copyText;
+      if(!text)return;
+      try{
+        await navigator.clipboard.writeText(text);
+        if(text===copyText)copy.textContent='Скопировано';
+      }catch{
+        window.prompt('Скопируйте балансы клубов',text);
+      }
+    });
     function render(){
       if(!loaded)return;
       const {clubs,activity,withdrawalsUnavailable}=loaded;
@@ -272,16 +282,21 @@
     }
     search.addEventListener('input',render);
     period.addEventListener('change',load);
-    dialog.append(head,period,search,content);clubsIcon.closest('.club-desk').append(dialog);
+    dialog.append(head,period,search,copy,content);clubsIcon.closest('.club-desk').append(dialog);
     dialog.onclose=()=>dialog.remove();dialog.showModal();
     async function load(){
       const version=++loadVersion;
       loaded=null;
+      copyText='';
+      copy.disabled=true;
+      copy.textContent='Скопировать';
       content.textContent='Загружаем клубы…';
       try{
         const result=await api({action:'public-club-list',period:period.value});
         if(!dialog.open||version!==loadVersion)return;
         loaded=result;
+        copyText=clubBalancesText(result.clubs,result.activity);
+        copy.disabled=!copyText;
         showWeekDates(period,result.weekStart);
         period.hidden=!result.activity;
         render();
