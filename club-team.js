@@ -230,6 +230,35 @@
     });
     return lines.join('\n');
   }
+  async function copyClubBalanceTable(text){
+    const table=document.createElement('table');
+    for(const line of text.split('\n')){
+      const row=table.insertRow();
+      for(const value of line.split('\t'))row.insertCell().textContent=value;
+    }
+    const html=table.outerHTML;
+    if(window.ClipboardItem&&navigator.clipboard?.write){
+      try{
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/plain':new Blob([text],{type:'text/plain'}),
+          'text/html':new Blob([html],{type:'text/html'})
+        })]);
+        return;
+      }catch{}
+    }
+    let copied=false;
+    const onCopy=event=>{
+      if(!event.clipboardData)return;
+      event.clipboardData.setData('text/plain',text);
+      event.clipboardData.setData('text/html',html);
+      event.preventDefault();
+      copied=true;
+    };
+    document.addEventListener('copy',onCopy);
+    try{document.execCommand('copy');}
+    finally{document.removeEventListener('copy',onCopy);}
+    if(!copied)await navigator.clipboard.writeText(text);
+  }
   let ownClubPeriod='current-week';
   async function openConnectedClubs(){
     const dialog=node('dialog','');dialog.className='placement-editor connected-clubs-dialog';
@@ -250,7 +279,7 @@
       const text=copyText;
       if(!text)return;
       try{
-        await navigator.clipboard.writeText(text);
+        await copyClubBalanceTable(text);
         if(text===copyText)copy.textContent='Скопировано';
       }catch{
         window.prompt('Скопируйте балансы клубов',text);
