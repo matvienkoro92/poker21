@@ -149,3 +149,32 @@ test('taking and publishing use the only account for unified and ordinary clubs'
     assert.deepEqual(published,[account]);
   }
 });
+
+test('only the publishing user can lock, edit and release an open offer',async()=>{
+  const token='00000000-0000-4000-8000-000000000001';
+  let stored={id:'offer',createdBy:'alice',owner:{chatId:'a'},status:'open',amountCents:100000,details:'+79990000000\nBank\nRecipient'};
+  const originalPayment=new WeakMap();
+  const ctx={module:{exports:{}},cabinetAccount,originalPayment,
+    unionDirectory:{clubs:[{id:'a',name:'Club'}]},cabinetAccountIds:async()=>new Map([['a',new Set(['a'])]]),
+    paymentDetailsKey:id=>id,markRequisitesChanged:()=>{},
+    getPaymentDetails:async()=>{const item=structuredClone(stored);originalPayment.set(item,JSON.stringify(stored));return item;},
+    redisPipeline:async([[,script,keyCount,key,before,after]])=>{
+      assert.equal(key,'offer');assert.equal(before,JSON.stringify(stored));stored=JSON.parse(after);return [{result:1}];
+    },
+    savePaymentWithinLimit:async(item,before)=>{assert.equal(before,JSON.stringify(stored));stored=item;return {saved:true};},
+  };
+  const slice=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end));
+  vm.runInNewContext(slice('function parsePaymentDetailsCommand(','function parsePaymentDetailsMessage(')+
+    slice('function visiblePaymentDetails(','async function allRequisiteItems(')+source.slice(source.indexOf('module.exports.cabinetRequisites=')),ctx);
+  const action=(action,user='alice',extra={})=>ctx.module.exports.cabinetRequisites('a',user,{action,item:'offer',chatId:'a',editToken:token,...extra});
+  const visible=()=>ctx.visiblePaymentDetails([stored],'b').length;
+  await assert.rejects(action('edit-start','bob'),{status:403});
+  await action('edit-start');assert.equal(visible(),0);
+  await assert.rejects(action('edit-start','alice',{editToken:token.replace(/1$/,'2')}),{status:409});
+  await action('edit-renew');await action('edit-cancel');assert.equal(visible(),1);
+  await action('edit-start');stored.editLease.until=Date.now()-1;assert.equal(visible(),1);
+  await assert.rejects(action('edit-save'),{status:409});
+  await action('edit-start');await action('edit-save','alice',{amount:'2000',phone:'+79990000001',bank:'Other bank',recipient:'New recipient',comment:'Updated'});
+  assert.equal(visible(),1);assert.equal(stored.amountCents,200000);assert.match(stored.details,/Other bank/);
+  stored.status='claimed';await assert.rejects(action('edit-start'),{status:409});
+});

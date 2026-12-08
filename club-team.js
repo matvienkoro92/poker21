@@ -1406,7 +1406,25 @@
     updateLimits(room);
 
 
-    let requestId;
+    let requestId,editSession,renewTimer;
+    updateLimits.edit=async item=>{
+      if(editSession||dialog.open)return;
+      const session={item:item.id,editToken:crypto.randomUUID(),clubId,chatId};
+      editSession=session;
+      try{
+        const draft=await api({...session,action:'edit-start'});
+        const [number,bank,...recipient]=draft.details.split(/\r?\n/);
+        heading.textContent='Редактировать реквизиты';
+        review({...draft,[/^\d{16,19}$/.test(number)?'card':'phone']:number,bank,recipient:recipient.join(' ')});
+        dialog.showModal();
+        renewTimer=setInterval(async()=>{
+          if(!dialog.isConnected){clearInterval(renewTimer);return;}
+          if(editor.inert||editSession!==session)return;
+          try{await api({...session,action:'edit-renew'});}catch(error){if(editSession===session)showNotice(error.message);}
+        },60000);
+        refreshVisibleList?.(true);
+      }catch(error){editSession=null;showNotice(error.message);}
+    };
     const dialog=document.createElement('dialog');
     dialog.className='placement-editor';
     const editor=document.createElement('form');
@@ -1418,8 +1436,16 @@
     dismiss.setAttribute('aria-label','Закрыть');
     header.append(heading,dismiss);
     dialog.append(header,editor,limits,node('p','Размещение бесплатно. Комиссия за взятие списывается у плательщика при подтверждении оплаты. Без разбивки сумма заявки — от 1 000 до 30 000 ₽.'),close);
+    dialog.addEventListener('close',async()=>{
+      clearInterval(renewTimer);
+      const session=editSession;editSession=null;
+      if(session){
+        try{await api({...session,action:'edit-cancel'});}catch(error){showNotice(error.message);}
+        await refreshVisibleList?.(true);
+      }
+    });
     container.append(dialog);
-    trigger.onclick=()=>{requestId=crypto.randomUUID();start();dialog.showModal();};
+    trigger.onclick=()=>{if(editSession)return;heading.textContent='Разместить реквизиты';requestId=crypto.randomUUID();start();dialog.showModal();};
     const raw=field('details','Сообщение с реквизитами');
     raw.lastChild.maxLength=5000;raw.lastChild.rows=6;
     function start(){
@@ -1472,17 +1498,19 @@
       const minimum=minimumField.lastChild;
       minimum.type='number';minimum.step='0.01';minimum.min='0.01';minimum.required=false;
       minimum.placeholder='Например, 5 000';
+      if(parsed.minimumCents)minimum.value=parsed.minimumCents/100;
       const minimumHint=node('small',splitMinimumHint);
       minimumHint.id='placement-minimum-hint';
       minimum.setAttribute('aria-describedby',minimumHint.id);
       const commentField=field('comment','Комментарий (необязательно)');
       const comment=commentField.lastChild;
-      comment.required=false;comment.maxLength=300;comment.rows=2;
+      comment.value=parsed.comment||'';comment.required=false;comment.maxLength=300;comment.rows=2;
       editor.append(minimumField,minimumHint,commentField);
       const error=node('p',(parsed.warnings||[]).filter(w=>!/игрок|рум|USDT/i.test(w)).join(' '));
       error.setAttribute('role','status');
-      const submit=node('button','Разместить');
-      editor.append(error,submit,button('Назад',start));
+      const submit=node('button',editSession?'Сохранить':'Разместить');
+      editor.append(error,submit);
+      if(!editSession)editor.append(button('Назад',start));
       const validate=()=>{
         const {amount,phone,bank,recipient}=editor.elements;
         const parser=window.pokerDepositParser;
@@ -1522,11 +1550,11 @@
         delete values.splitMinimum;
         if(method.value==='card')values.card=values.card.replace(/[ -]/g,'');
         else values.phone=window.pokerDepositParser.normalizePhone(values.phone);
-        editor.inert=true;close.disabled=true;
+        editor.inert=true;close.disabled=dismiss.disabled=true;
         dialog.oncancel=e=>e.preventDefault();
-        try{await api({action:'place',clubId,chatId,requestId,...values});}
+        try{await api(editSession?{...values,...editSession,action:'edit-save'}:{action:'place',clubId,chatId,requestId,...values});editSession=null;}
         catch(err){error.textContent=err.message;return;}
-        finally{editor.inert=false;close.disabled=false;dialog.oncancel=null;}
+        finally{editor.inert=false;close.disabled=dismiss.disabled=false;dialog.oncancel=null;}
         dialog.close();await refreshVisibleList?.(true);
       };
     }
@@ -2219,6 +2247,7 @@
             row.append(bookingPauseBadge());
             if(registry.canResumeHousePause)row.append(button('Убрать с паузы',()=>work({action:'resume',item:x.id,clubId:requested,chatId})));
           }
+          if(x.canEdit&&updateLimits)row.append(button('Редактировать',()=>updateLimits.edit(x),'secondary'));
           if(x.mine||x.taker){
             const extra=x.number?String(x.details||'').split(/\r?\n/).slice(2).join(' '):x.details;
             if(extra)row.append(node('span',extra));
