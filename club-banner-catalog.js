@@ -8,7 +8,7 @@ const SCHEDULE_BANNER_DAYS = [
 const SCHEDULE_BANNERS = {
   square: {
     mon: [...Array.from({ length: 4 }, (_, index) => `square/monday/monday-${index + 1}.jpg`), ...Array.from({ length: 7 }, (_, index) => `square/monday/monday-magic-${index + 1}.png`)],
-    tue: Array.from({ length: 5 }, (_, index) => `square/tuesday/tuesday-${index + 1}.jpg`),
+    tue: Array.from({ length: 7 }, (_, index) => `square/tuesday/tuesday-${index + 1}.jpg`),
     wed: Array.from({ length: 9 }, (_, index) => `square/wednesday/pko-${index + 1}.jpg`),
     thu: Array.from({ length: 5 }, (_, index) => `square/thursday/thursday-${index + 1}-info.jpg`),
     fri: ["ram", "press", "fuel", "saturn", "rocket", "fishing"].map(name => `square/friday/friday-knockout-${name}.jpg`),
@@ -19,7 +19,7 @@ const SCHEDULE_BANNERS = {
   },
   story: {
     mon: [...Array.from({ length: 4 }, (_, index) => `story/monday/monday-${index + 1}.jpg`), ...Array.from({ length: 7 }, (_, index) => `story/monday/monday-magic-${index + 1}.png`)],
-    tue: Array.from({ length: 5 }, (_, index) => `story/tuesday/tuesday-${index + 1}.jpg`),
+    tue: Array.from({ length: 7 }, (_, index) => `story/tuesday/tuesday-${index + 1}.jpg`),
     wed: Array.from({ length: 9 }, (_, index) => `story/wednesday/pko-${index + 1}.jpg`),
     thu: Array.from({ length: 5 }, (_, index) => `story/thursday/thursday-${index + 1}-info.jpg`),
     fri: ["saturn", "fuel", "fishing", "rocket"].map(name => `story/friday/friday-knockout-${name}.jpg`),

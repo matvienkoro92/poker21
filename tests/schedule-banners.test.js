@@ -19,11 +19,11 @@ test("баннеры доступны в группах клубов и союз
   assert.equal(isBannerChat({ type: "private", title: "Личный чат" }), false);
 });
 
-test("вторник: по пять баннеров в обоих форматах", async () => {
+test("вторник: по семь баннеров в обоих форматах", async () => {
   for (const format of ["square", "story"]) {
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 7; i++) {
       const view = scheduleBannerView(i + (11), format);
-      assert.match(view.text, new RegExp(`Вторник</b> · ${i} из 5`));
+      assert.match(view.text, new RegExp(`Вторник</b> · ${i} из 7`));
       assert.match(view.previewUrl, new RegExp(`${format}/tuesday/tuesday-${i}\\.jpg`));
       assert.equal(view.inlineKeyboard.flat().find(button => button.text === "✅ ВТ").callback_data, `schedule:banners:${format}:${12}`);
       const file = path.join(__dirname, `../assets/schedule/banners/${format}/tuesday/tuesday-${i}.jpg`);
@@ -40,7 +40,7 @@ test("вторник: по пять баннеров в обоих формат�
 });
 
 test("смена формата сохраняет день, включая кнопки старого сообщения", () => {
-  for (const [format, thursdayPage] of [["square", 26], ["story", 26]]) {
+  for (const [format, thursdayPage] of [["square", 28], ["story", 28]]) {
     const callback = `schedule:banners:format:${format}:thu`.match(/^schedule:banners:format:(square|story):(wed|thu)$/);
     assert.deepEqual(scheduleBannerCallbackSelection(null, callback), { format, page: thursdayPage, isPhoto: true });
     const oldCallback = `schedule:banners:${format}:1`.match(/^schedule:banners(?::(square|story):([1-9]\d?))?$/);
@@ -53,14 +53,14 @@ test("смена формата сохраняет день, включая кн
 
 test("среда: выбранные баннеры удалены, оставшиеся доступны", async () => {
   for (const [format, oldCount, label] of [["square", 8, "Квадрат"], ["story", 8, "Сторис"]]) {
-    const start = 17;
+    const start = 19;
     const first = scheduleBannerView(start, format);
     assert.match(first.text, new RegExp(`Среда</b> · 1 из ${oldCount + 1} · ${label}$`));
     assert.match(first.previewUrl, new RegExp(`${format}/wednesday/pko-1\\.jpg`));
     assert.equal(first.inlineKeyboard.flat().find(button => button.text === "✅ СР").callback_data, `schedule:banners:${format}:${start}`);
     assert.equal(first.inlineKeyboard[1][0].callback_data, `schedule:banners:${format}:${start + 1}`);
     const other = format === "square" ? "story" : "square";
-    assert.deepEqual(scheduleBannerCallbackSelection(null, [null, other, "wed"]), { format: other, page: 17, isPhoto: true });
+    assert.deepEqual(scheduleBannerCallbackSelection(null, [null, other, "wed"]), { format: other, page: 19, isPhoto: true });
     for (let i = 0; i <= oldCount; i++) {
       const view = scheduleBannerView(start + i, format);
       assert.match(view.text, new RegExp(`Среда</b> · ${i + 1} из ${oldCount + 1} · ${label}$`));
@@ -144,7 +144,7 @@ test("команда /банеры распознаётся в общем чат
 
 
 test("пятница: новые баннеры нокаута в обоих форматах", async () => {
-  for (const [format, start, label, names] of [["square", 31, "Квадрат", ["ram", "press", "fuel", "saturn", "rocket", "fishing"]], ["story", 31, "Сторис", ["saturn", "fuel", "fishing", "rocket"]]]) {
+  for (const [format, start, label, names] of [["square", 33, "Квадрат", ["ram", "press", "fuel", "saturn", "rocket", "fishing"]], ["story", 33, "Сторис", ["saturn", "fuel", "fishing", "rocket"]]]) {
     for (let i = 1; i <= names.length; i++) {
       const view = scheduleBannerView(start + i - 1, format);
       assert.match(view.text, new RegExp(`Пятница</b> · ${i} из ${names.length} · ${label}$`));
@@ -167,7 +167,7 @@ test("пятница: новые баннеры нокаута в обоих ф�
 });
 
 test("суббота: баннеры Fast Track в обоих форматах", async () => {
-  for (const [format, start, count] of [["square", 37, 8], ["story", 35, 7]]) {
+  for (const [format, start, count] of [["square", 39, 8], ["story", 37, 7]]) {
     for (let i = 0; i < count; i++) {
       const view = scheduleBannerView(start + i, format);
       assert.match(view.text, new RegExp(`Суббота</b> · ${i + 1} из ${count}`));
@@ -206,7 +206,7 @@ test("лидерборд: свои баннеры, навигация и пер�
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
   const callbackPattern = source.match(/const scheduleBannersFormatCallback = .*?\.match\((\/.*?\/)\)/)[1];
   const formatRegex = new RegExp(callbackPattern.slice(1, -1));
-  for (const [format, start, count] of [["square", 49, 4], ["story", 46, 2]]) {
+  for (const [format, start, count] of [["square", 51, 4], ["story", 48, 2]]) {
     const entry = scheduleBannerView(1, format).inlineKeyboard.flat().find(b => b.text === "Лидерборд");
     assert.equal(entry.callback_data, `schedule:banners:${format}:${start}`);
     for (let i = 0; i < count; i++) {
@@ -238,7 +238,7 @@ test("воскресенье: главный турнир за 5к в обоих
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
   const callbackPattern = source.match(/const scheduleBannersFormatCallback = .*?\.match\((\/.*?\/)\)/)[1];
   const formatRegex = new RegExp(callbackPattern.slice(1, -1));
-  for (const [format, start, count] of [["square", 45, 4], ["story", 42, 4]]) {
+  for (const [format, start, count] of [["square", 47, 4], ["story", 44, 4]]) {
     const keyboard = scheduleBannerView(1, format).inlineKeyboard;
     const entry = keyboard.find(row => row[0].text === "✅ ПН").at(-1);
     assert.equal(entry.text, "ВСКР");
@@ -295,7 +295,7 @@ test("начальное открытие выбирает сегодняшни�
     assert.match(scheduleBannerView(scheduleBannerTodayPage(format, new Date("2026-10-07T12:00:00Z")), format).text, /Среда/);
     assert.match(scheduleBannerView(scheduleBannerTodayPage(format, new Date("2026-10-06T21:01:00Z")), format).text, /Среда/);
     assert.match(scheduleBannerView(scheduleBannerTodayPage(format, new Date("2026-10-06T20:59:00Z")), format).text, /Вторник/);
-    assert.equal(scheduleBannerTodayPage(format, new Date("2026-10-09T12:00:00Z")), 31);
+    assert.equal(scheduleBannerTodayPage(format, new Date("2026-10-09T12:00:00Z")), 33);
   }
   const selection = scheduleBannerCallbackSelection(["schedule:banners"], null);
   assert.equal(selection.page, scheduleBannerTodayPage());
@@ -312,7 +312,7 @@ test("вся подборка отправляется альбомами выб
     const urls = calls.flatMap(c => c.body.media ? c.body.media.map(m => m.media) : [c.body.photo]);
     assert.equal(new Set(urls).size, expected.reduce((a, b) => a + b, 0));
     assert.ok(urls.every(url => url.includes(`/${format}/wednesday/`)));
-    const view = scheduleBannerView(17, format);
+    const view = scheduleBannerView(19, format);
     assert.ok(view.inlineKeyboard.flat().some(b => b.callback_data === `schedule:banners:all:${format}:wed`));
   }
   let attempts = 0;
@@ -323,7 +323,7 @@ test("вся подборка отправляется альбомами выб
 test("хайхенд джекпот: кнопка, баннеры, смена формата и альбом", async () => {
   const { sendScheduleBannerDay } = require("../lib/api-handlers/telegram-report-webhook");
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
-  for (const [format, start] of [["square", 53], ["story", 48]]) {
+  for (const [format, start] of [["square", 55], ["story", 50]]) {
     const count = 5;
     const entry = scheduleBannerView(1, format).inlineKeyboard.flat().find(b => b.text === "Хайхенд джекпот");
     assert.equal(entry.callback_data, `schedule:banners:${format}:${start}`);
