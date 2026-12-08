@@ -806,3 +806,15 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
   opacity:0; cursor:pointer;
 }
 .booking-receipt-control:focus-within {outline:2px solid #e8d59d;outline-offset:2px}
+
+#desk-team .offer-layout-summary {grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-right:12px}
+#desk-team .offer-layout-toggle {display:grid;grid-auto-rows:1fr;gap:3px;width:44px;height:44px;padding:11px;margin:0;border:1px solid #577261;border-radius:10px;background:#253b2e;color:#c6dfce}
+#desk-team .offer-layout-toggle[data-columns="2"] {grid-template-columns:1fr 1fr}
+.offer-layout-toggle i {display:block;border:1px solid currentColor;border-radius:2px}
+.offer-layout-grid {display:grid;gap:8px;min-width:0}
+.offer-layout-grid[data-columns="2"] {grid-template-columns:repeat(2,minmax(0,1fr))}
+#desk-team #club-requisite-list .offer-layout-grid[data-columns="2"] .requisite-preview {display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:10px;gap:7px}
+#desk-team .offer-layout-grid[data-columns="2"] .offer-head {flex-direction:column-reverse;align-items:flex-start;gap:6px}
+#desk-team .offer-layout-grid[data-columns="2"] .offer-head strong {font-size:20px}
+#desk-team .offer-layout-grid[data-columns="2"] .requisite-preview .offer-claim {margin-top:auto;padding:8px;font-size:13px}
+#desk-team .offer-layout-grid[data-columns="2"] .requisite-preview button {max-width:100%;white-space:normal}

@@ -2044,6 +2044,8 @@
           }
         }
       }
+      let twoColumns=true;
+      try{twoColumns=localStorage.getItem('poker21-offer-columns')!=='1';}catch{}
       let lastContents;
       let previousBookings=new Set();
       const reminders=new Map();
@@ -2102,7 +2104,7 @@
         updateRequests();
         const items=registry.items;
         takeLabel.textContent='Реквизиты · '+items.length;
-        const signature=JSON.stringify([items,registry.selectedBooking,registry.withdrawalError,registry.canResumeHousePause]);
+        const signature=JSON.stringify([twoColumns,items,registry.selectedBooking,registry.withdrawalError,registry.canResumeHousePause]);
         if(signature===lastContents&&!list.querySelector('.requisite-refresh-error'))return;
         lastContents=signature;
         const next=document.createDocumentFragment();
@@ -2112,13 +2114,22 @@
         const top=scroller===document.scrollingElement?0:scroller.getBoundingClientRect().top;
         const anchors=Array.from(list.querySelectorAll('article[data-id]')).filter(el=>el.getBoundingClientRect().bottom>top).map(el=>[el.dataset.id,el.getBoundingClientRect().top]);
 
-        const stats={open:{count:0,amount:0},taken:{count:0,amount:0}};
-        for(const item of items){if(item.historyOnly)continue;const bucket=stats[item.taker?'taken':'open'];bucket.count++;bucket.amount+=item.amount;}
-        const summary=node('div','');summary.className='requisite-totals';
-        for(const [key,label] of [['open','Свободные'],['taken','Взятые']]){
-          const total=metric(label,stats[key].amount.toLocaleString('ru-RU')+' ₽');
-          total.firstChild.append(node('b',String(stats[key].count)));summary.append(total);
-        }
+        const free=items.filter(item=>!item.historyOnly&&!item.taker);
+        const summary=node('div','');summary.className='requisite-totals offer-layout-summary';
+        const total=metric('Свободные',free.reduce((sum,item)=>sum+item.amount,0).toLocaleString('ru-RU')+' ₽');
+        total.firstChild.append(node('b',String(free.length)));
+        const toggle=button('',()=>{
+          twoColumns=!twoColumns;
+          try{localStorage.setItem('poker21-offer-columns',twoColumns?'2':'1');}catch{}
+          drawItems(registry);
+          list.querySelector('.offer-layout-toggle')?.focus({preventScroll:true});
+        },'offer-layout-toggle');
+        toggle.classList.add('offer-layout-toggle');
+        toggle.title=twoColumns?'Показать по одной в ряд':'Показать по две в ряд';
+        toggle.setAttribute('aria-label',toggle.title);
+        toggle.dataset.columns=twoColumns?'1':'2';
+        for(let i=0;i<(twoColumns?2:4);i++)toggle.append(node('i',''));
+        summary.append(total,toggle);
         next.append(requisitesWarning(),summary);
         const appendWithdrawalActions=(section,booking)=>{
           const item='withdrawal:'+booking.id;
@@ -2136,11 +2147,21 @@
         const inWork=item=>Boolean(item.taker||item.bookings?.some(activeBooking));
         const myBookings=items.filter(x=>x.taker&&!x.mine);
         const remaining=items.filter(x=>!x.taker||x.mine).sort((a,b)=>Number(inWork(b))-Number(inWork(a)));
-        const orderedItems=[...myBookings,...remaining];
+        const active=remaining.filter(x=>inWork(x)||x.historyOnly);
+        const available=remaining.filter(x=>!inWork(x)&&!x.historyOnly).sort((a,b)=>b.amount-a.amount);
+        const grid=node('div','');grid.className='offer-layout-grid';
+        grid.dataset.columns=twoColumns?'2':'1';
+        const sorted=[];
+        for(let left=0,right=available.length-1;left<=right;left++,right--){
+          sorted.push(available[left]);
+          if(left<right)sorted.push(available[right]);
+        }
+        const orderedItems=[...myBookings,...active,...(twoColumns?sorted:available)];
+        const firstRemaining=orderedItems[myBookings.length];
         for(const x of orderedItems){
           if(myBookings.length){
             if(x===myBookings[0])next.append(node('h3','Мои брони'));
-            if(x===remaining[0])next.append(node('h3','Остальные реквизиты'));
+            if(x===firstRemaining)next.append(node('h3','Остальные реквизиты'));
           }
           const row=node('article','');row.className='requisite-preview';row.dataset.id=x.id;
           const head=node('header','');head.className='offer-head';
@@ -2148,7 +2169,7 @@
           head.append(node('strong',x.mine&&bookedCents?'Забронировано '+rubles(bookedCents):(!x.mine&&!x.taker&&x.minimumCents?'Доступно ':'')+rubles(Math.round(x.amount*100))));
           if(x.bank)head.append(node('small',x.bank));
           row.append(head);
-          if(x.publisherClub)row.append(node('small','Разместил клуб «'+x.publisherClub+'»'));
+          if(x.publisherClub)row.append(node('small','Клуб «'+x.publisherClub+'»'));
           if(x.comment){
             const comment=node('p','Комментарий: '+x.comment);
             comment.className='offer-comment';
@@ -2260,7 +2281,10 @@
           }
           if(x.canReportPaid)row.append(button('Я оплатил, не могу прикрепить чек (экстренный случай)',()=>work({action:'report-paid',item:x.id,clubId:requested,chatId}),'secondary'));
           renderReceiptFeedback(row,receiptFeedback.get(x.id));
-          next.append(row);
+          if(!x.taker&&!inWork(x)&&!x.historyOnly){
+            if(!grid.parentNode)next.append(grid);
+            grid.append(row);
+          }else next.append(row);
         }
         list.replaceChildren(next);
         if(!list.hidden){
