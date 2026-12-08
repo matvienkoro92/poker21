@@ -309,7 +309,7 @@ test('referral credit notifies only the parent club groups in the credited curre
       groupChats:['-100123','-100123','club-123','123']});
     assert.deepEqual(rows.map(row=>row.chat_id),['-100123']);
     assert.ok(rows[0].text.includes('30,00 '+symbol));
-    assert.ok(rows[0].text.includes('75,00 '+symbol));
+    assert.ok(rows[0].text.includes('Реферальный баланс: было 45,00 '+symbol+' → стало 75,00 '+symbol));
     assert.match(rows[0].text,/TELEGGGKA/);
   }
 });
