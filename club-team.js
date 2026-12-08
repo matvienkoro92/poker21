@@ -2210,7 +2210,6 @@
             row.append(badge);
           }
           if(Array.isArray(x.bookings)){
-            row.append(node('span','Свободно '+rubles(x.availableCents)+' из '+rubles(x.totalCents)));
             for(const booking of x.bookings){
               const section=node('div','');section.className='withdrawal-booking';if(booking.id)section.dataset.booking=booking.id;
               section.append(node('strong',(booking.clubName||'Клуб')+' · ID '+booking.clubId+' · '+rubles(booking.amountCents)),node('small',booking.stage==='Забронировано'?'Ждём оплату'+bookingDeadline(booking.expiresAt)+'.':
