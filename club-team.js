@@ -62,7 +62,7 @@
   }
 
   const clubsIcon=button('♣',openConnectedClubs);
-  clubsIcon.className='connected-clubs-icon';clubsIcon.title='Подключённые клубы';
+  clubsIcon.className='connected-clubs-icon';clubsIcon.title='Клубы';
   clubsIcon.setAttribute('aria-label',clubsIcon.title);clubsIcon.setAttribute('aria-haspopup','dialog');
   document.querySelector('.desk-brand-title').after(clubsIcon);
   function clubActivityTable(clubs,activity,{labelId,showTotals=false,completedOnly=false,paymentBalance=null}={}){
@@ -89,7 +89,7 @@
         if(rub||!amounts?.usd)container.append(node('strong',amountFormat.format(rub?sign*rub/100:0)+'\u00a0₽'));
         if(amounts?.usd)container.append(node('strong',amountFormat.format(sign*amounts.usd/100)+'\u00a0$'));
       }
-      if(!completedOnly){
+      if(!completedOnly&&row.parentNode===body){
         const total=node('div','');
         if(count===0)total.className='connected-clubs-empty';
         appendAmounts(total,count,cents);
@@ -283,8 +283,9 @@
   let ownClubPeriod='current-week';
   async function openConnectedClubs(){
     const dialog=node('dialog','');dialog.className='placement-editor connected-clubs-dialog';
+    dialog.classList.add('club-list-page');
     dialog.setAttribute('aria-labelledby','connected-clubs-title');
-    const title=node('h3','Подключённые клубы');title.id='connected-clubs-title';
+    const title=node('h3','Клубы');title.id='connected-clubs-title';
     const close=button('×',()=>dialog.close());close.setAttribute('aria-label','Закрыть');
     const head=node('div','');head.append(title,close);
     const period=clubActivityPeriodSelect();
@@ -297,9 +298,22 @@
     search.setAttribute('aria-label','Поиск клуба');
     let loaded,loadVersion=0,copyText='';
     const copy=clubBalanceCopyButton('Скопировать итоговые балансы',()=>copyText);
-    const searchRow=node('div','');
-    searchRow.className='connected-clubs-search-row';
-    searchRow.append(search,copy);
+    search.hidden=true;
+    search.id='connected-clubs-query';
+    const toggle=button('',()=>{
+      search.hidden=!search.hidden;
+      toggle.setAttribute('aria-expanded',String(!search.hidden));
+      if(search.hidden){search.value='';render();toggle.focus();}
+      else search.focus();
+    });
+    toggle.className='club-list-search-toggle';
+    toggle.title='Поиск клуба';
+    toggle.setAttribute('aria-label',toggle.title);
+    toggle.setAttribute('aria-controls',search.id);
+    toggle.setAttribute('aria-expanded','false');
+    head.insertBefore(copy,close);
+    head.insertBefore(toggle,close);
+    content.className='club-list-content';
     function render(){
       if(!loaded)return;
       const {clubs,activity,withdrawalsUnavailable}=loaded;
@@ -312,7 +326,7 @@
         names.push(name);
         if(activity)stats.push(row);
       });
-      title.textContent='Подключённые клубы · '+(query?names.length+' из ':'')+clubs.length;
+      title.textContent='Клубы · '+(query?names.length+' из ':'')+clubs.length;
       if(!names.length){
         content.replaceChildren(node('p',clubs.length?'Клубы не найдены.':'Пока нет подключённых клубов.'));
       }else if(activity){
@@ -326,7 +340,7 @@
     }
     search.addEventListener('input',render);
     period.addEventListener('change',load);
-    dialog.append(head,period,searchRow,content);clubsIcon.closest('.club-desk').append(dialog);
+    dialog.append(head,period,search,content);clubsIcon.closest('.club-desk').append(dialog);
     dialog.onclose=()=>dialog.remove();dialog.showModal();
     async function load(){
       const version=++loadVersion;
