@@ -2230,7 +2230,7 @@
             hint.className='offer-split-payment';
             row.append(hint);
           }else if(!x.historyOnly&&!x.taker&&!x.bookingPaused){
-            const hint=node('small','Только одним платежом');
+            const hint=node('small','Одним платежом');
             hint.className='offer-single-payment';row.append(hint);
           }
           if(x.number){
