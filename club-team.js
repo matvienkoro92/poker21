@@ -2096,12 +2096,18 @@
         }
       }
       let wanted=0,latestOffers;
-      const filter=node('form','');filter.className='offer-amount-filter';
-      const amountField=field('amount','Подобрать на сумму, ₽'),amountInput=amountField.lastChild;
-      amountInput.min='0.01';amountInput.step='0.01';amountInput.required=false;
-      const clear=button('Сбросить',()=>{amountInput.value='';wanted=0;drawItems(latestOffers);},'secondary');
-      filter.append(amountField,node('button','Подобрать'),clear);
-      filter.onsubmit=e=>{e.preventDefault();wanted=Math.round((amountInput.valueAsNumber||0)*100);drawItems(latestOffers);};
+      const filter=field('amount','Подобрать на сумму, ₽');
+      filter.className='offer-amount-filter';
+      const amountInput=filter.lastChild;
+      amountInput.type='text';amountInput.inputMode='decimal';amountInput.required=false;
+      const offerSummary=node('div',''),offerResults=node('div','');
+      offerSummary.className=offerResults.className='offer-list-section';
+      list.append(offerSummary,filter,offerResults);
+      amountInput.oninput=()=>{
+        const value=amountInput.value.replace(/\s/g,'').replace(',','.');
+        wanted=value===''?0:/^\d+(?:\.\d{0,2})?$/.test(value)&&Number(value)>0?Math.round(Number(value)*100):-1;
+        if(latestOffers)drawItems(latestOffers);
+      };
       let twoColumns=true;
       try{twoColumns=localStorage.getItem('poker21-offer-columns')!=='1';}catch{}
       let lastContents;
@@ -2203,8 +2209,7 @@
             },'secondary'));
           next.append(row);
         }
-        clear.hidden=!wanted;
-        next.append(filter);
+        offerSummary.replaceChildren(next);
         const appendWithdrawalActions=(section,booking)=>{
           const item='withdrawal:'+booking.id;
           if(booking.hasReceipt)section.append(button('Посмотреть чек',()=>showReceipt(item,requested,chatId),'secondary'));
@@ -2231,7 +2236,7 @@
           if(left<right)sorted.push(available[right]);
         }
         const orderedItems=wanted?(twoColumns?sorted:available):[...myBookings,...active,...(twoColumns?sorted:available)];
-        if(wanted&&!orderedItems.length)next.append(node('p','На '+rubles(wanted)+' подходящих реквизитов нет.'));
+        if(wanted&&!orderedItems.length)next.append(node('p',wanted<0?'Введите сумму в рублях, до двух знаков после запятой.':'На '+rubles(wanted)+' подходящих реквизитов нет.'));
         const firstRemaining=orderedItems[myBookings.length];
         for(const x of orderedItems){
           if(!wanted&&myBookings.length){
@@ -2365,8 +2370,9 @@
             grid.append(row);
           }else next.append(row);
         }
-        list.replaceChildren(next);
-        if(!list.hidden){
+        list.querySelector('.requisite-refresh-error')?.remove();
+        offerResults.replaceChildren(next);
+        if(!list.hidden&&document.activeElement!==amountInput){
           for(const [id,y] of anchors){
             const row=list.querySelector('article[data-id="'+CSS.escape(id)+'"]');
             if(row){scroller.scrollTop+=row.getBoundingClientRect().top-y;break;}

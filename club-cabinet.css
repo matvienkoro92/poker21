@@ -826,7 +826,6 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
   letter-spacing:0;
 }
 
-#desk-team .offer-amount-filter {display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px}
-#desk-team .offer-amount-filter label {flex:1 1 130px;min-width:0}
-#desk-team .offer-amount-filter input {width:100%;box-sizing:border-box}
-#desk-team .offer-amount-filter [hidden] {display:none}
+#desk-team .offer-amount-filter {display:grid;gap:4px;min-width:0;white-space:nowrap}
+#desk-team .offer-amount-filter input {width:100%;min-width:0;box-sizing:border-box}
+.offer-list-section {display:contents}
