@@ -1327,6 +1327,11 @@
   }
   const rubles=cents=>(cents/100).toLocaleString('ru-RU')+' ₽';
   const splitMinimumHint='Оставьте пустым, чтобы клуб взял всю сумму одним платежом. Если указать 5 000 ₽, клуб сможет взять часть заявки от 5 000 ₽.';
+  function matchesBookingAmount(item,cents){
+    if(item.mine||item.taker||item.historyOnly||item.bookingPaused||item.currency==='usd')return false;
+    const available=item.availableCents??Math.round(item.amount*100);
+    return cents>0&&cents<=available&&(cents===available||item.minimumCents>0&&cents>=item.minimumCents);
+  }
   function chooseBookingAmount(item,configure,submit){
     const total=Math.round(item.amount*100),minimum=item.minimumCents||0;
     const dialog=node('dialog',''),form=node('form','');
@@ -1406,22 +1411,43 @@
     updateLimits(room);
 
 
-    let requestId,editSession,renewTimer;
+    let requestId,editSession,latestDraft,pendingDraft=Promise.resolve();
+    const draftKey=token=>'poker21-edit-draft:'+token;
+    function forgetDraft(token){try{localStorage.removeItem(draftKey(token));}catch{}}
+    function captureDraft(){
+      const session=editSession;
+      if(!session||!editor.elements.amount)return;
+      const fields={method:editor.querySelector('select').value};
+      for(const key of ['phone','card','bank','recipient','amount','splitMinimum','comment'])fields[key]=editor.elements[key].value;
+      const json=JSON.stringify(fields);
+      try{localStorage.setItem(draftKey(session.editToken),json);}catch{}
+      latestDraft=json;
+      pendingDraft=pendingDraft.catch(()=>{}).then(async()=>{
+        if(latestDraft!==json)return;
+        await api({action:'edit-draft',item:session.item,clubId,chatId,editToken:session.editToken,fields});
+        if(latestDraft===json)forgetDraft(session.editToken);
+      });
+      pendingDraft.catch(()=>{});
+    }
     updateLimits.edit=async item=>{
       if(editSession||dialog.open)return;
       const session={item:item.id,editToken:crypto.randomUUID(),clubId,chatId};
       editSession=session;
       try{
-        const draft=await api({...session,action:'edit-start'});
+        const draft=item.token?await api({...session,action:'edit-resume',editToken:item.token,newToken:session.editToken}):await api({...session,action:'edit-start',keepDraft:true});
+        let fields=draft.fields;
+        if(item.token){try{fields=JSON.parse(localStorage.getItem(draftKey(item.token)))||fields;}catch{}}
+
         const [number,bank,...recipient]=draft.details.split(/\r?\n/);
-        heading.textContent='Редактировать реквизиты';
+        heading.textContent='Редактировать реквизиты';close.textContent='Закрыть черновик';
         review({...draft,[/^\d{16,19}$/.test(number)?'card':'phone']:number,bank,recipient:recipient.join(' ')});
         dialog.showModal();
-        renewTimer=setInterval(async()=>{
-          if(!dialog.isConnected){clearInterval(renewTimer);return;}
-          if(editor.inert||editSession!==session)return;
-          try{await api({...session,action:'edit-renew'});}catch(error){if(editSession===session)showNotice(error.message);}
-        },60000);
+        if(fields){
+          editor.querySelector('select').value=fields.method;
+          for(const [key,value] of Object.entries(fields))if(key!=='method')editor.elements[key].value=value;
+          editor.dispatchEvent(new Event('input'));
+          if(item.token)forgetDraft(item.token);
+        }
         refreshVisibleList?.(true);
       }catch(error){editSession=null;showNotice(error.message);}
     };
@@ -1437,15 +1463,12 @@
     header.append(heading,dismiss);
     dialog.append(header,editor,limits,node('p','Размещение бесплатно. Комиссия за взятие списывается у плательщика при подтверждении оплаты. Без разбивки сумма заявки — от 1 000 до 30 000 ₽.'),close);
     dialog.addEventListener('close',async()=>{
-      clearInterval(renewTimer);
+      await pendingDraft.catch(()=>{});
       const session=editSession;editSession=null;
-      if(session){
-        try{await api({...session,action:'edit-cancel'});}catch(error){showNotice(error.message);}
-        await refreshVisibleList?.(true);
-      }
+      if(session)await refreshVisibleList?.(true);
     });
     container.append(dialog);
-    trigger.onclick=()=>{if(editSession)return;heading.textContent='Разместить реквизиты';requestId=crypto.randomUUID();start();dialog.showModal();};
+    trigger.onclick=()=>{if(editSession)return;heading.textContent='Разместить реквизиты';close.textContent='Закрыть';requestId=crypto.randomUUID();start();dialog.showModal();};
     const raw=field('details','Сообщение с реквизитами');
     raw.lastChild.maxLength=5000;raw.lastChild.rows=6;
     function start(){
@@ -1508,7 +1531,7 @@
       editor.append(minimumField,minimumHint,commentField);
       const error=node('p',(parsed.warnings||[]).filter(w=>!/игрок|рум|USDT/i.test(w)).join(' '));
       error.setAttribute('role','status');
-      const submit=node('button',editSession?'Сохранить':'Разместить');
+      const submit=node('button',editSession?'Сохранить и вернуть в пул':'Разместить');
       editor.append(error,submit);
       if(!editSession)editor.append(button('Назад',start));
       const validate=()=>{
@@ -1541,7 +1564,7 @@
         if(details.length>500)recipient.setCustomValidity('Номер, банк и имя вместе должны занимать не более 500 символов.');
       };
       method.onchange=validate;
-      editor.oninput=validate;
+      editor.oninput=()=>{validate();captureDraft();};
       validate();
       editor.onsubmit=async e=>{
         e.preventDefault();
@@ -1552,7 +1575,7 @@
         else values.phone=window.pokerDepositParser.normalizePhone(values.phone);
         editor.inert=true;close.disabled=dismiss.disabled=true;
         dialog.oncancel=e=>e.preventDefault();
-        try{await api(editSession?{...values,...editSession,action:'edit-save'}:{action:'place',clubId,chatId,requestId,...values});editSession=null;}
+        try{await pendingDraft.catch(()=>{});await api(editSession?{...values,...editSession,action:'edit-save'}:{action:'place',clubId,chatId,requestId,...values});if(editSession)forgetDraft(editSession.editToken);editSession=null;}
         catch(err){error.textContent=err.message;return;}
         finally{editor.inert=false;close.disabled=dismiss.disabled=false;dialog.oncancel=null;}
         dialog.close();await refreshVisibleList?.(true);
@@ -2072,6 +2095,13 @@
           }
         }
       }
+      let wanted=0,latestOffers;
+      const filter=node('form','');filter.className='offer-amount-filter';
+      const amountField=field('amount','Подобрать на сумму, ₽'),amountInput=amountField.lastChild;
+      amountInput.min='0.01';amountInput.step='0.01';amountInput.required=false;
+      const clear=button('Сбросить',()=>{amountInput.value='';wanted=0;drawItems(latestOffers);},'secondary');
+      filter.append(amountField,node('button','Подобрать'),clear);
+      filter.onsubmit=e=>{e.preventDefault();wanted=Math.round((amountInput.valueAsNumber||0)*100);drawItems(latestOffers);};
       let twoColumns=true;
       try{twoColumns=localStorage.getItem('poker21-offer-columns')!=='1';}catch{}
       let lastContents;
@@ -2101,6 +2131,8 @@
         return control;
       }
       function drawItems(registry){
+        latestOffers=registry;
+        if(wanted&&bookedCardToShow?.clubId===requested&&bookedCardToShow.chatId===chatId){wanted=0;amountInput.value='';}
         if(registry.confirmedIds?.some(id=>previousBookings.has(id)))showNotice('Сделка проведена');
         previousBookings=new Set(registry.items.filter(x=>x.taker).map(x=>x.id));
         clockOffset=registry.serverNow?registry.serverNow-Date.now():0;
@@ -2132,7 +2164,7 @@
         updateRequests();
         const items=registry.items;
         takeLabel.textContent='Реквизиты · '+items.length;
-        const signature=JSON.stringify([twoColumns,items,registry.selectedBooking,registry.withdrawalError,registry.canResumeHousePause]);
+        const signature=JSON.stringify([wanted,registry.drafts,twoColumns,items,registry.selectedBooking,registry.withdrawalError,registry.canResumeHousePause]);
         if(signature===lastContents&&!list.querySelector('.requisite-refresh-error'))return;
         lastContents=signature;
         const next=document.createDocumentFragment();
@@ -2159,6 +2191,20 @@
         for(let i=0;i<(twoColumns?2:4);i++)toggle.append(node('i',''));
         summary.append(total,toggle);
         next.append(requisitesWarning(),summary);
+        for(const draft of registry.drafts||[]){
+          const row=node('article','');row.className='requisite-preview';
+          row.append(node('strong','Вы редактируете'),node('span',[rubles(draft.amount),draft.bank].filter(Boolean).join(' · ')),
+            button('Продолжить',()=>updateLimits.edit(draft),'secondary'),
+            button('Вернуть в пул',async()=>{
+              try{await api({action:'edit-cancel',item:draft.id,clubId:requested,chatId,editToken:draft.token});
+                try{localStorage.removeItem('poker21-edit-draft:'+draft.token);}catch{}
+                await refresh(true);
+              }catch(error){showNotice(error.message);}
+            },'secondary'));
+          next.append(row);
+        }
+        clear.hidden=!wanted;
+        next.append(filter);
         const appendWithdrawalActions=(section,booking)=>{
           const item='withdrawal:'+booking.id;
           if(booking.hasReceipt)section.append(button('Посмотреть чек',()=>showReceipt(item,requested,chatId),'secondary'));
@@ -2169,14 +2215,14 @@
           const history=node('article','');history.className='requisite-preview';history.dataset.booking=selected.id;
           history.append(node('strong',(selected.clubName||selected.clubId)+' · '+rubles(selected.amountCents)),node('span',selected.stage));appendWithdrawalActions(history,selected);next.append(history);
         }
-        if(!selected&&!items.length&&!registry.withdrawalError)next.append(node('p','Заявок пока нет.'));
+        if(!wanted&&!selected&&!items.length&&!registry.drafts?.length&&!registry.withdrawalError)next.append(node('p','Заявок пока нет.'));
         if(registry.withdrawalError)next.append(node('p','Не удалось загрузить выводы из Депозитов.'),button('Обновить',()=>work({action:'status'})));
         const activeBooking=b=>['Забронировано','Плательщик отметил оплату'].includes(b.stage);
         const inWork=item=>Boolean(item.taker||item.bookings?.some(activeBooking));
         const myBookings=items.filter(x=>x.taker&&!x.mine);
         const remaining=items.filter(x=>!x.taker||x.mine).sort((a,b)=>Number(inWork(b))-Number(inWork(a)));
         const active=remaining.filter(x=>inWork(x)||x.historyOnly);
-        const available=remaining.filter(x=>!inWork(x)&&!x.historyOnly).sort((a,b)=>b.amount-a.amount);
+        const available=(wanted?items.filter(x=>matchesBookingAmount(x,wanted)):remaining.filter(x=>!inWork(x)&&!x.historyOnly)).sort((a,b)=>b.amount-a.amount);
         const grid=node('div','');grid.className='offer-layout-grid';
         grid.dataset.columns=twoColumns?'2':'1';
         const sorted=[];
@@ -2184,10 +2230,11 @@
           sorted.push(available[left]);
           if(left<right)sorted.push(available[right]);
         }
-        const orderedItems=[...myBookings,...active,...(twoColumns?sorted:available)];
+        const orderedItems=wanted?(twoColumns?sorted:available):[...myBookings,...active,...(twoColumns?sorted:available)];
+        if(wanted&&!orderedItems.length)next.append(node('p','На '+rubles(wanted)+' подходящих реквизитов нет.'));
         const firstRemaining=orderedItems[myBookings.length];
         for(const x of orderedItems){
-          if(myBookings.length){
+          if(!wanted&&myBookings.length){
             if(x===myBookings[0])next.append(node('h3','Мои брони'));
             if(x===firstRemaining)next.append(node('h3','Остальные реквизиты'));
           }
@@ -2291,7 +2338,7 @@
             }
           }else if(!x.bookingPaused){
             const take=takeCents=>work({action:'take',item:x.id,clubId:requested,chatId,takeCents},x,bookingFeedback,claim);
-            const claim=button(canSplit?'Выбрать сумму':'Взять на '+rubles(Math.round(x.amount*100)),()=>canSplit?chooseBookingAmount(x,false,take):take(x.minimumCents?Math.round(x.amount*100):undefined));
+            const claim=button(wanted?'Взять на '+rubles(wanted):canSplit?'Выбрать сумму':'Взять на '+rubles(Math.round(x.amount*100)),()=>wanted?take(wanted):canSplit?chooseBookingAmount(x,false,take):take(x.minimumCents?Math.round(x.amount*100):undefined));
             claim.className='offer-claim';
             if(!chatId){
               claim.disabled=true;

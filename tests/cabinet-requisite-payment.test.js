@@ -110,7 +110,7 @@ test('legacy standalone requisites remain manageable from the one club account',
   let removedFrom;
   const ctx={cabinetAccount,module:{exports:{}},unionDirectory:{clubs:[{id:clubId,name:'Пентакле'}]},
     cabinetAccountIds:async()=>new Map([[clubId,new Set([chat])]]),listPaymentDetails:async()=>[record],
-    getPaymentDetails:async()=>record,placementAvailability:async()=>null,paymentDetailsStatusText:()=>'',
+    redisPipeline:async()=>[{result:[]}],getPaymentDetails:async()=>record,placementAvailability:async()=>null,paymentDetailsStatusText:()=>'',
     removeOpenPayment:async(_,account)=>{removedFrom=account;return true;}
   };
   const visible=source.slice(source.indexOf('function visiblePaymentDetails('),source.indexOf('async function allRequisiteItems('));
@@ -154,11 +154,11 @@ test('only the publishing user can lock, edit and release an open offer',async()
   const token='00000000-0000-4000-8000-000000000001';
   let stored={id:'offer',createdBy:'alice',owner:{chatId:'a'},status:'open',amountCents:100000,details:'+79990000000\nBank\nRecipient'};
   const originalPayment=new WeakMap();
-  const ctx={module:{exports:{}},cabinetAccount,originalPayment,
+  const ctx={module:{exports:{}},cabinetAccount,originalPayment,PAYMENT_DETAILS_INDEX_KEY:'test-index',
     unionDirectory:{clubs:[{id:'a',name:'Club'}]},cabinetAccountIds:async()=>new Map([['a',new Set(['a'])]]),
     paymentDetailsKey:id=>id,markRequisitesChanged:()=>{},
     getPaymentDetails:async()=>{const item=structuredClone(stored);originalPayment.set(item,JSON.stringify(stored));return item;},
-    redisPipeline:async([[,script,keyCount,key,before,after]])=>{
+    redisPipeline:async([[,script,keyCount,key,draftsKey,indexKey,before,after]])=>{
       assert.equal(key,'offer');assert.equal(before,JSON.stringify(stored));stored=JSON.parse(after);return [{result:1}];
     },
     savePaymentWithinLimit:async(item,before)=>{assert.equal(before,JSON.stringify(stored));stored=item;return {saved:true};},
@@ -176,5 +176,28 @@ test('only the publishing user can lock, edit and release an open offer',async()
   await assert.rejects(action('edit-save'),{status:409});
   await action('edit-start');await action('edit-save','alice',{amount:'2000',phone:'+79990000001',bank:'Other bank',recipient:'New recipient',comment:'Updated'});
   assert.equal(visible(),1);assert.equal(stored.amountCents,200000);assert.match(stored.details,/Other bank/);
+  await action('edit-start','alice',{keepDraft:true});stored.editLease.until=1;
+  assert.equal(visible(),0);
+  const fields={method:'phone',phone:'123',card:'',recipient:'',amount:'',splitMinimum:'',comment:'Черновик',bank:''};
+  await action('edit-draft','alice',{fields});
+  const newToken=token.replace(/1$/,'2');
+  const resumed=await action('edit-resume','alice',{newToken});
+  assert.equal(resumed.fields.comment,'Черновик');
+  await assert.rejects(action('edit-draft','alice',{fields}),{status:409});
+  await assert.rejects(action('edit-cancel','bob',{editToken:newToken}),{status:403});
+  await action('edit-cancel','alice',{editToken:newToken});
+  assert.equal(stored.amountCents,200000);assert.equal(visible(),1);
   stored.status='claimed';await assert.rejects(action('edit-start'),{status:409});
+});
+
+test('amount search matches exact single payments and available split amounts',()=>{
+  const client=fs.readFileSync(require.resolve('../club-team.js'),'utf8');
+  const matches=vm.runInNewContext(client.slice(client.indexOf('function matchesBookingAmount('),client.indexOf('function chooseBookingAmount('))+'matchesBookingAmount');
+  const offer={amount:20000};
+  assert.ok(matches(offer,2000000));
+  assert.equal(matches(offer,1200000),false);
+  const split={...offer,minimumCents:1000000,availableCents:1500000};
+  for(const amount of [1000000,1200000,1500000])assert.ok(matches(split,amount));
+  for(const amount of [0,999999,1500001])assert.equal(matches(split,amount),false);
+  for(const flag of ['mine','taker','historyOnly','bookingPaused'])assert.equal(matches({...split,[flag]:true},1200000),false);
 });
