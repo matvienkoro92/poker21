@@ -829,3 +829,7 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
 #desk-team .offer-amount-filter {display:grid;gap:4px;min-width:0;white-space:nowrap}
 #desk-team .offer-amount-filter input {width:100%;min-width:0;box-sizing:border-box}
 .offer-list-section {display:contents}
+
+.card__content:has(> .view--active #desk-team.club-connected) {row-gap:0}
+.cabinet-topbar:has(+ .view--active #desk-team.club-connected) .club-ref-balance {min-height:0;padding-bottom:0}
+.view--active > .club-desk:has(> #desk-team.club-connected) {padding-top:0}
