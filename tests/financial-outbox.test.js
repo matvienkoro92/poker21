@@ -301,3 +301,15 @@ test('new cabinet merges notify only the affected club groups once, including on
   await drain(options);await drain(options);
   assert.deepEqual(sent,['11','-101','-102','22','-103','-102']);
 });
+
+test('referral credit notifies only the parent club groups in the credited currency',()=>{
+  const {messages}=require('../lib/financial-outbox');
+  for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
+    const rows=messages({kind:'referral-credit',child:'TELEGGGKA',credit:3000,balance:7500,currency,
+      groupChats:['-100123','-100123','club-123','123']});
+    assert.deepEqual(rows.map(row=>row.chat_id),['-100123']);
+    assert.ok(rows[0].text.includes('30,00 '+symbol));
+    assert.ok(rows[0].text.includes('75,00 '+symbol));
+    assert.match(rows[0].text,/TELEGGGKA/);
+  }
+});
