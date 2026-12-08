@@ -744,7 +744,9 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 }
 
 #desk-team .requisite-free-total {display:block;text-align:left;color:#c6dfce;font-size:14px;font-weight:650}
+#desk-team.club-connected {overflow:clip}
 #desk-team .requisite-toolbar {
+  position:sticky;top:0;z-index:2;
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center;
   padding:6px;border:1px solid #6b9e83;border-radius:12px;background:#1d4234;
 }
