@@ -287,6 +287,7 @@ html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--v
 .club-desk .club-header-balance {min-width:0;max-width:50%}
 .desk-brand-title {min-width:min-content;text-align:left;overflow-wrap:anywhere}
 .desk-brand-title h1 {white-space:nowrap}
+.desk-brand .desk-brand-club-id {font-size:10px;font-weight:500;letter-spacing:0;line-height:1.2;color:var(--desk-secondary)}
 .club-header-balance {overflow-wrap:anywhere}
 #club-finance {padding:14px;background:var(--desk-panel);color:var(--desk-text);border:1px solid var(--desk-line);border-radius:14px}
 #club-finance .club-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

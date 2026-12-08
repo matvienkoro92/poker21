@@ -1904,7 +1904,9 @@
       const role=node('small',c.role==='owner'?'Владелец клуба':'Сотрудник клуба');role.className='club-role';choice.append(role);
       const dashboard=node('div','');
       const requested=active;
-      clubName.textContent=c.name;
+      const clubIdLine=node('small','ID '+c.clubId);
+      clubIdLine.className='desk-brand-club-id';
+      clubName.replaceChildren(document.createTextNode(c.name),clubIdLine);
       const mainSum=node('strong','…'),paymentSum=node('strong','…');
       headerBalance.append(node('small','Основной'),mainSum,node('small','Реквизиты'),paymentSum);
       dashboard.className='club-dashboard';
