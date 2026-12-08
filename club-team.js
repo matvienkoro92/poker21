@@ -2166,7 +2166,7 @@
           const row=node('article','');row.className='requisite-preview';row.dataset.id=x.id;
           const head=node('header','');head.className='offer-head';
           const bookedCents=x.bookings?.filter(activeBooking).reduce((sum,b)=>sum+b.amountCents,0);
-          head.append(node('strong',x.mine&&bookedCents?'Забронировано '+rubles(bookedCents):(!x.mine&&!x.taker&&x.minimumCents?'Доступно ':'')+rubles(Math.round(x.amount*100))));
+          head.append(node('strong',x.mine&&bookedCents?'Забронировано '+rubles(bookedCents):rubles(Math.round(x.amount*100))));
           if(x.bank)head.append(node('small',x.bank));
           row.append(head);
           if(x.publisherClub)row.append(node('small','Клуб «'+x.publisherClub+'»'));
