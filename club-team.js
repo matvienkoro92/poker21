@@ -196,7 +196,30 @@
           cents.usd+=stats[field+'Cents']?.usd||0;
         }
       }
-      addClubRow(table.createTFoot().insertRow(),'Всего',totals);
+      const footer=table.createTFoot().insertRow();
+      addClubRow(footer,'Всего',totals);
+      if(activity.every(row=>row.settlement)){
+        for(const cell of [footer.cells[1],footer.cells[2]])cell.querySelector('.connected-clubs-net')?.remove();
+        function metric(cell,label,cents,symbol){
+          const box=node('div','');box.className='connected-clubs-net';
+          const value=node('strong',cents===null?'—':netFormat.format(cents/100)+' '+symbol);
+          if(cents)value.className=cents<0?'connected-clubs-net--negative':'connected-clubs-net--positive';
+          box.append(node('small',label),value);cell.append(box);
+        }
+        for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
+          const rows=activity.map(row=>row.settlement[currency]);
+          const transfer=activity.reduce((sum,row)=>sum+(row.transferNetCents?.[currency]||0),0);
+          if(currency==='usd'&&!transfer&&!totals.takenCompletedCents.usd&&!totals.placedCompletedCents.usd)continue;
+          const complete=rows.every(r=>!r.incomplete);
+          const referral=rows.reduce((sum,r)=>sum+r.referral,0);
+          const fee=-rows.reduce((sum,r)=>sum+r.delta,transfer);
+          const feeRow=table.tFoot.insertRow();
+          feeRow.className='club-fee-summary';
+          metric(feeRow.insertCell(),'Общая комиссия',complete?fee:null,symbol);
+          metric(feeRow.insertCell(),'Моя часть',complete?fee-referral:null,symbol);
+          metric(feeRow.insertCell(),'Рефералам',complete?referral:null,symbol);
+        }
+      }
     }
     const viewport=node('div',table);viewport.className='connected-clubs-viewport';
     return viewport;

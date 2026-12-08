@@ -690,7 +690,10 @@ html.telegram-fullscreen #app.app {box-sizing:border-box;padding-top:var(--cabin
 .connected-clubs-table .connected-clubs-net {margin-top:4px;padding-top:4px;border-top:1px solid var(--rule)}
 .connected-clubs-table .connected-clubs-net--negative {color:#ffa3a3}
 .connected-clubs-table .connected-clubs-net--positive {color:#c3edb8}
-.connected-clubs-table tfoot :is(th,td) {position:sticky;bottom:0;z-index:1;background:#24372c;border-top:1px solid #526d5e;vertical-align:top}
+.connected-clubs-table tfoot {position:sticky;bottom:0;z-index:1}
+.connected-clubs-table .club-fee-summary td {text-align:center}
+.connected-clubs-table .club-fee-summary .connected-clubs-net {border:0;margin:0;padding:0}
+.connected-clubs-table tfoot :is(th,td) {background:#24372c;border-top:1px solid #526d5e;vertical-align:top}
 .connected-clubs-table thead th {z-index:2}
 .connected-clubs-table .connected-clubs-empty strong {color:#acbeb2;font-weight:500}
 
