@@ -817,3 +817,11 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
 #desk-team .offer-layout-grid[data-columns="2"] .offer-head strong {font-size:20px}
 #desk-team .offer-layout-grid[data-columns="2"] .requisite-preview .offer-claim {margin-top:auto;padding:8px;font-size:13px}
 #desk-team .offer-layout-grid[data-columns="2"] .requisite-preview button {max-width:100%;white-space:normal}
+
+#desk-team #club-requisite-list .requisite-preview {container-type:inline-size}
+#desk-team .offer-card-number {
+  white-space:nowrap;
+  font-family:ui-monospace,monospace;
+  font-size:min(15px, calc(158cqi / var(--digit-count)));
+  letter-spacing:0;
+}

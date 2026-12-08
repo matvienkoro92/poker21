@@ -2237,6 +2237,10 @@
             const phone=node('span',String(x.number).replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/,'+7 $1 $2-$3-$4'));
             phone.className='offer-number';
             const number=String(x.number).trim();
+            if(/^\d{16,19}$/.test(number)){
+              phone.classList.add('offer-card-number');
+              phone.style.setProperty('--digit-count',String(number.length));
+            }
             if(inWork(x)&&/^\+?[\d(][\d()\s‐‑‒–—−-]*$/.test(number)){
               const line=node('div','');line.className='offer-number-line';
               line.append(phone,clipboardButton(compactNumber(number),true));row.append(line);
