@@ -2249,7 +2249,7 @@
           head.append(node('strong',x.mine&&bookedCents?'Забронировано '+rubles(bookedCents):rubles(Math.round(x.amount*100))));
           if(x.bank)head.append(node('small',x.bank));
           row.append(head);
-          if(x.publisherClub)row.append(node('small','Клуб «'+x.publisherClub+'»'));
+          if(x.publisherClub)row.append(node('small','«'+x.publisherClub+'»'));
           if(x.comment){
             const comment=node('p','Комментарий: '+x.comment);
             comment.className='offer-comment';
