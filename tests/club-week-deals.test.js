@@ -102,3 +102,10 @@ test('club view groups both directions, lists each operation once and paginates'
   assert.match(first.text+second.text,/B → A/);
   assert.equal(second.reply_markup.inline_keyboard.at(-1)[0].callback_data,'weekdeals:'+start+':week');
 });
+
+test('a reversed posted reservation stays out of reports when the source still lists its payment',()=>{
+  const {confirmedDeals}=require('../lib/club-week-deals');
+  const credit={id:'abc',clubId:'42',amountCents:600000,confirmedAt:now,takingFeeBps:200};
+  const posted={...deal('deposit-abc',new Date(now).toISOString()),reservationId:'abc',status:'voided'};
+  assert.deepEqual(confirmedDeals([posted],[credit],new Map()),[]);
+});
