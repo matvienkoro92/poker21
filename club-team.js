@@ -10,7 +10,7 @@
   const receiptFeedback=new Map();
   let active='', data, busy=false;
   let refreshVisibleList, tickVisibleBookings,refreshBalances;
-  let expandedRegistry = '';
+  const collapsedRegistries = new Set();
   let bookedCardToShow;
   const selectedOffer=/^deal_(w_)?([a-zA-Z0-9-]{1,80})$/.exec(window.Telegram?.WebApp?.initDataUnsafe?.start_param||'');
   let widgetOffer=selectedOffer?(selectedOffer[1]?'withdrawal:':'')+selectedOffer[2]:'';
@@ -2024,17 +2024,17 @@
       const actions=node('div','');actions.className='requisite-actions requisite-toolbar';
       actions.setAttribute('role','group');actions.setAttribute('aria-label','Реквизиты');
       const registryKey=JSON.stringify([active,chatId]);
-      if(widgetOffer||openRequisitesOnLaunch)expandedRegistry=registryKey;
-      const list=node('div','');list.hidden=expandedRegistry!==registryKey;list.id='club-requisite-list';
+      if(widgetOffer||openRequisitesOnLaunch)collapsedRegistries.delete(registryKey);
+      const list=node('div','');list.hidden=collapsedRegistries.has(registryKey);list.id='club-requisite-list';
       const take=button('',()=>{
         list.hidden=!list.hidden;
-        expandedRegistry=list.hidden?'':registryKey;
+        if(list.hidden)collapsedRegistries.add(registryKey);else collapsedRegistries.delete(registryKey);
         take.setAttribute('aria-expanded',String(!list.hidden));
         if(!list.hidden)refresh();
       });
       const takeLabel=node('span','Реквизиты');
-      const takeHint=node('small','Развернуть');
-      takeHint.className='requisites-expand-hint';
+      const takeHint=node('small','');
+      takeHint.className='requisite-free-total';
       take.append(node('span',''));
       take.firstChild.append(takeLabel,takeHint);
       take.setAttribute('aria-expanded',String(!list.hidden));take.setAttribute('aria-controls',list.id);
@@ -2136,6 +2136,12 @@
         control.disabled=!!reminders.get(key)?.pending;
         return control;
       }
+      const toggle=button('',()=>{
+        twoColumns=!twoColumns;
+        try{localStorage.setItem('poker21-offer-columns',twoColumns?'2':'1');}catch{}
+        drawItems(latestOffers);
+      });
+      toggle.className='offer-layout-toggle';actions.append(toggle);
       function drawItems(registry){
         latestOffers=registry;
         if(wanted&&bookedCardToShow?.clubId===requested&&bookedCardToShow.chatId===chatId){wanted=0;amountInput.value='';}
@@ -2169,7 +2175,7 @@
         }
         updateRequests();
         const items=registry.items;
-        takeLabel.textContent='Реквизиты · '+items.length;
+
         const signature=JSON.stringify([wanted,registry.drafts,twoColumns,items,registry.selectedBooking,registry.withdrawalError,registry.canResumeHousePause]);
         if(signature===lastContents&&!list.querySelector('.requisite-refresh-error'))return;
         lastContents=signature;
@@ -2181,22 +2187,14 @@
         const anchors=Array.from(list.querySelectorAll('article[data-id]')).filter(el=>el.getBoundingClientRect().bottom>top).map(el=>[el.dataset.id,el.getBoundingClientRect().top]);
 
         const free=items.filter(item=>!item.historyOnly&&!item.taker);
-        const summary=node('div','');summary.className='requisite-totals offer-layout-summary';
-        const total=metric('Свободные',free.reduce((sum,item)=>sum+item.amount,0).toLocaleString('ru-RU')+' ₽');
-        total.firstChild.append(node('b',String(free.length)));
-        const toggle=button('',()=>{
-          twoColumns=!twoColumns;
-          try{localStorage.setItem('poker21-offer-columns',twoColumns?'2':'1');}catch{}
-          drawItems(registry);
-          list.querySelector('.offer-layout-toggle')?.focus({preventScroll:true});
-        },'offer-layout-toggle');
-        toggle.classList.add('offer-layout-toggle');
+        takeLabel.textContent='Реквизиты · '+free.length;
+        takeHint.textContent=free.reduce((sum,item)=>sum+item.amount,0).toLocaleString('ru-RU')+' ₽';
+        toggle.replaceChildren();
         toggle.title=twoColumns?'Показать по одной в ряд':'Показать по две в ряд';
         toggle.setAttribute('aria-label',toggle.title);
         toggle.dataset.columns=twoColumns?'1':'2';
         for(let i=0;i<(twoColumns?2:4);i++)toggle.append(node('i',''));
-        summary.append(total,toggle);
-        next.append(requisitesWarning(),summary);
+        next.append(requisitesWarning());
         for(const draft of registry.drafts||[]){
           const row=node('article','');row.className='requisite-preview';
           row.append(node('strong','Вы редактируете'),node('span',[rubles(draft.amount),draft.bank].filter(Boolean).join(' · ')),
