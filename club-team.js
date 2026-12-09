@@ -2394,7 +2394,9 @@
           }
           const canSplit=x.minimumCents>0&&Math.round(x.amount*100)>x.minimumCents;
           if(canSplit){
-            const hint=node('small','Можно разбить. Минимум — '+rubles(x.minimumCents));
+            const hint=node('small','Можно разбить. Минимум — ');
+            const minimum=node('span',rubles(x.minimumCents));
+            minimum.className='offer-minimum-amount';hint.append(minimum);
             hint.className='offer-split-payment';
             row.append(hint);
           }else if(!x.historyOnly&&!x.taker&&!x.bookingPaused){
@@ -2405,6 +2407,10 @@
             const phone=node('span',String(x.number).replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/,'+7 $1 $2-$3-$4'));
             phone.className='offer-number';
             const number=String(x.number).trim();
+            if(/^\+?[\d()\s‐‑‒–—−-]+$/.test(number) && (number.match(/\d/g)||[]).length===11){
+              phone.classList.add('offer-phone-number');
+              phone.style.setProperty('--phone-length',String(phone.textContent.length));
+            }
             if(/^\d{16,19}$/.test(number)){
               phone.classList.add('offer-card-number');
               phone.style.setProperty('--digit-count',String(number.length));
