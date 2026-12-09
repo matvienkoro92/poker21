@@ -916,6 +916,6 @@ html.telegram-fullscreen #desk-team .requisite-toolbar {top:var(--cabinet-fullsc
     padding-inline:var(--registry-inset);
   }
   #desk-team.club-connected :is(.requisite-toolbar,#club-requisite-list) {
-    margin-inline:calc(0px - var(--registry-inset));
+    margin-inline:calc(1px - var(--registry-inset));
   }
 }
