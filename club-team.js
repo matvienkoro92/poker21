@@ -177,7 +177,17 @@
         row.cells[2].append(total);
       }
     }
-    for(const [index,name] of clubs.entries())addClubRow(body.insertRow(),name,activity?.[index]);
+    for(const [index,name] of clubs.entries()){
+      const stats=activity?.[index];
+      addClubRow(body.insertRow(),name,stats);
+      for(const member of stats?.members||[]){
+        const row=body.insertRow(),heading=node('th',member.label);
+        heading.scope='row';row.append(heading);
+        for(const [field,direction] of [['takenCompleted','taken'],['placedCompleted','placed']]){
+          addActivity(row,null,null,member[field],member[field+'Cents'],direction);
+        }
+      }
+    }
     if(showTotals&&clubs.length&&activity?.length===clubs.length){
       const totals={};
       if(activity.every(stats=>stats.netAfterFeeCents)){
