@@ -286,7 +286,7 @@
     const lines=[];
     const currencies=['rub'];
     if(activity?.some(row=>row?.netAfterFeeCents?.usd||row?.transferNetCents?.usd||
-      row?.personal?.payment?.usd?.debit||row?.personal?.payment?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
+      row?.personal?.usd?.debit||row?.personal?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
     const headers=['Клуб'];
     for(const currency of currencies){
       const unit=currency==='rub'?'₽':'$';
@@ -304,7 +304,7 @@
         const total=0-stats.netAfterFeeCents[currency];
         const sums=stats.settlement?.[currency];
         const known=Number.isSafeInteger(sums?.debits)&&Number.isSafeInteger(sums?.credits)&&!sums.incomplete;
-        const manual=stats.personal?.payment?.[currency];
+        const manual=stats.personal?.[currency];
         hasActivity ||= Boolean(total||transfer||manual?.debit||manual?.credit||sums?.debits||sums?.credits||sums?.incomplete);
         const afterTransfers=total-transfer;
         // Exported balances use the opposite sign to the club ledger.
@@ -320,13 +320,13 @@
     });
     if(lines.length&&!includeZero){
       lines.push(['Итого',...totals.map(formatCell)].join('\t'));
-      const manualNet=headers.map((header,index)=>{
-        if(!header.startsWith('Ручные начисления ('))return '';
+      const netTotals=headers.map((header,index)=>{
+        if(!header.startsWith('Ручные начисления (')&&!header.startsWith('Оборотка — начисления ('))return '';
         const debit=totals[index-2],credit=totals[index-1];
         return debit===null||credit===null?'':formatCell(debit+credit);
       });
-      manualNet[0]='Итого по ручным операциям';
-      lines.push(manualNet.join('\t'));
+      netTotals[0]='Итого по ручным операциям и оборотке';
+      lines.push(netTotals.join('\t'));
     }
     return lines.length?[headers.join('\t'),...lines].join('\n'):'';
   }
@@ -335,7 +335,7 @@
     const lines=text.split('\n');
     const totalColumns=lines[0].split('\t').map(header=>header.startsWith('Итого ')||header.startsWith('Контрольное итого '));
     for(const [rowIndex,line] of lines.entries()){
-      const isFooter=rowIndex>=lines.length-2&&rowIndex>1&&(line.startsWith('Итого\t')||line.startsWith('Итого по ручным операциям\t'));
+      const isFooter=rowIndex>=lines.length-2&&rowIndex>1&&(line.startsWith('Итого\t')||line.startsWith('Итого по ручным операциям и оборотке\t'));
       const row=table.insertRow();
       for(const [index,value] of line.split('\t').entries()){
         const cell=row.insertCell();
