@@ -286,11 +286,11 @@
     const lines=[];
     const currencies=['rub'];
     if(activity?.some(row=>row?.netAfterFeeCents?.usd||row?.transferNetCents?.usd||
-      row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
+      row?.personal?.usd?.debit||row?.personal?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
     const headers=['Клуб'];
     for(const currency of currencies){
       const unit=currency==='rub'?'₽':'$';
-      for(const label of ['Итого','Межклубные переводы','Списания','Начисления'])headers.push(label+' ('+unit+')');
+      for(const label of ['Итого','Межклубные переводы','Списания','Начисления','Ручные списания','Ручные начисления'])headers.push(label+' ('+unit+')');
     }
     clubs.forEach((name,index)=>{
       const stats=activity?.[index];
@@ -302,9 +302,11 @@
         const total=0-stats.netAfterFeeCents[currency]-transfer;
         const sums=stats.settlement?.[currency];
         const known=Number.isSafeInteger(sums?.debits)&&Number.isSafeInteger(sums?.credits)&&!sums.incomplete;
-        hasActivity ||= Boolean(total||transfer||sums?.debits||sums?.credits||sums?.incomplete);
+        const manual=stats.personal?.[currency];
+        hasActivity ||= Boolean(total||transfer||manual?.debit||manual?.credit||sums?.debits||sums?.credits||sums?.incomplete);
         cells.push(format.format(total/100),format.format((0-transfer)/100),
-          known?format.format(sums.debits/100):'',known?format.format(sums.credits/100):'');
+          known?format.format(sums.debits/100):'',known?format.format(sums.credits/100):'',
+          manual?format.format(manual.debit/100):'',manual?format.format(manual.credit/100):'');
       }
       if(includeZero||hasActivity)lines.push(cells.join('\t'));
     });
