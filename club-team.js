@@ -462,6 +462,20 @@
   transferButton.hidden=true;
   copyMiniApp.after(transferButton);
   let transferBalances=null;
+  function transferIdButton(id,prefix){
+    const label=prefix+id;
+    let timer;
+    const control=button(label,async()=>{
+      try{await navigator.clipboard.writeText(id);}
+      catch{window.prompt('Скопируйте ID для перевода',id);return;}
+      clearTimeout(timer);
+      control.textContent='Скопировано';
+      timer=setTimeout(()=>{control.textContent=label;},1800);
+    });
+    control.title='Скопировать ID для перевода';
+    control.setAttribute('aria-live','polite');
+    return control;
+  }
   function openTransfer(){
     const clubId=active;
     const dialog=node('dialog','');
@@ -469,12 +483,9 @@
     const title=node('h2','Перевод');
     title.id='club-transfer-title';dialog.setAttribute('aria-labelledby',title.id);
     const form=node('form','');
-    const own=button('Ваш ID: '+clubId+' ⧉',async()=>{
-      try{await navigator.clipboard.writeText(clubId);own.textContent='ID скопирован';}
-      catch{window.prompt('ID вашего клуба',clubId);}
-    });
+    const own=transferIdButton(data.memberships.find(c=>c.clubId===clubId).transferId,'Ваш ID: ');
     const recipient=node('input',''),amount=node('input',''),account=node('select','');
-    recipient.inputMode='numeric';recipient.pattern='[0-9]+';recipient.required=true;
+    recipient.autocapitalize='characters';recipient.pattern='([Kk]\\-[0-9A-Za-z]+|[0-9]+)';recipient.required=true;
     amount.inputMode='decimal';amount.required=true;
     const choices={rub:'Основной · ₽',usd:'Основной · $',paymentRub:'Реквизиты · ₽',paymentUsd:'Реквизиты · $'};
     for(const [key,name] of Object.entries(choices)){
@@ -835,8 +846,8 @@
 
   function requisitesWarning(){
     const warning=node('p','');
-    warning.append(node('strong','Передавайте реквизиты ТОЛЬКО проверенным игрокам.'),
-      document.createTextNode(' Если проблемы будут повторяться, нам придётся отключить ваш клуб от сервиса.'));
+    warning.append(node('strong','Реквизиты — только проверенным игрокам.'),
+      document.createTextNode(' При повторных проблемах отключим клуб от сервиса.'));
     return warning;
   }
   function money(value,currency){
@@ -2007,7 +2018,7 @@
       const role=node('small',c.role==='owner'?'Владелец клуба':'Сотрудник клуба');role.className='club-role';choice.append(role);
       const dashboard=node('div','');
       const requested=active;
-      const clubIdLine=node('small','ID '+c.clubId);
+      const clubIdLine=transferIdButton(c.transferId,'ID ');
       clubIdLine.className='desk-brand-club-id';
       clubName.replaceChildren(document.createTextNode(c.name),clubIdLine);
       const mainSum=node('strong','…'),paymentSum=node('strong','…');

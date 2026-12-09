@@ -866,3 +866,19 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
 .club-summary-heading {grid-column:span 2;font-size:12px;padding-inline:4px}
 
 .club-summary-block.personal small {font-size:10px;line-height:1.2}
+
+.club-desk:has(> #desk-team.club-connected) {
+  box-sizing:border-box;
+  grid-template-columns:minmax(0,1fr);
+}
+#desk-team.club-connected,
+#desk-team .own-club-activity > * {min-width:0}
+#desk-team .own-club-activity,
+#desk-team #club-requisite-list {grid-template-columns:minmax(0,1fr)}
+#desk-team .own-club-activity-actions {flex-wrap:wrap}
+html.telegram-fullscreen #app.app--view-home:has(#desk-team.club-connected) {
+  clip-path:inset(var(--cabinet-fullscreen-top) 0 0);
+}
+html.telegram-fullscreen #desk-team .requisite-toolbar {top:var(--cabinet-fullscreen-top)}
+
+.club-desk .desk-brand button.desk-brand-club-id {display:block;width:fit-content;min-height:24px;padding:0;border:0;background:transparent;color:var(--desk-secondary);cursor:pointer}
