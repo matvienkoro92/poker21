@@ -197,9 +197,22 @@
         }
       }
       const footer=table.createTFoot().insertRow();
-      addClubRow(footer,'Всего',totals);
+      const summary=footer.insertCell();summary.colSpan=3;
+      const blocks=node('div','');blocks.className='club-summary-blocks';summary.append(blocks);
+      function block(label,kind){
+        const el=node('div','');el.className='club-summary-block '+kind;
+        el.append(node('small',label));blocks.append(el);return el;
+      }
+      for(const title of ['Оборотка','Балансы']){
+        const heading=node('strong',title);
+        heading.className='club-summary-heading';
+        blocks.append(heading);
+      }
+      const received=block('Пришло','received'),sent=block('Ушло','sent');
+      const base=block('Без списаний',''),adjusted=block('Со списаниями','personal');
+      received.append(node('small',totals.takenCompleted+' шт.'));
+      sent.append(node('small',totals.placedCompleted+' шт.'));
       if(activity.every(row=>row.settlement)){
-        for(const cell of [footer.cells[1],footer.cells[2]])cell.querySelector('.connected-clubs-net')?.remove();
         function metric(cell,label,cents,symbol){
           const box=node('div','');box.className='connected-clubs-net';
           const value=node('strong',cents===null?'—':netFormat.format(cents/100)+' '+symbol);
@@ -209,10 +222,20 @@
         for(const [currency,symbol] of [['rub','₽'],['usd','$']]){
           const rows=activity.map(row=>row.settlement[currency]);
           const transfer=activity.reduce((sum,row)=>sum+(row.transferNetCents?.[currency]||0),0);
-          if(currency==='usd'&&!transfer&&!totals.takenCompletedCents.usd&&!totals.placedCompletedCents.usd)continue;
+          const debit=activity.reduce((sum,r)=>sum+(r.personal?.[currency].debit||0),0);
+          const credit=activity.reduce((sum,r)=>sum+(r.personal?.[currency].credit||0),0);
+          if(currency==='usd'&&!transfer&&!debit&&!credit&&!totals.takenCompletedCents.usd&&!totals.placedCompletedCents.usd)continue;
           const complete=rows.every(r=>!r.incomplete);
           const referral=rows.reduce((sum,r)=>sum+r.referral,0);
           const fee=-rows.reduce((sum,r)=>sum+r.delta,transfer);
+          const money=cents=>amountFormat.format(cents/100)+' '+symbol;
+          received.append(node('strong',money(totals.takenCompletedCents[currency])));
+          sent.append(node('strong',money(-totals.placedCompletedCents[currency]||0)));
+          base.append(node('strong',complete?money(-fee||0):'—'));
+          const moves=node('span',netFormat.format(debit/100)+' / '+netFormat.format(credit/100)+'\u00a0'+symbol);
+          moves.title='Списания / начисления';
+          const balance=node('strong',complete?money(-fee+debit+credit):'—');
+          adjusted.append(balance,moves);
           const feeRow=table.tFoot.insertRow();
           feeRow.className='club-fee-summary';
           metric(feeRow.insertCell(),'Общая комиссия',complete?fee:null,symbol);
@@ -261,18 +284,31 @@
   function clubBalancesText(clubs,activity,includeZero=false){
     const format=new Intl.NumberFormat('ru-RU',{useGrouping:false,maximumFractionDigits:2});
     const lines=[];
+    const currencies=['rub'];
+    if(activity?.some(row=>row?.netAfterFeeCents?.usd||row?.transferNetCents?.usd||
+      row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
+    const headers=['Клуб'];
+    for(const currency of currencies){
+      const unit=currency==='rub'?'₽':'$';
+      for(const label of ['Итого','Межклубные переводы','Списания','Начисления'])headers.push(label+' ('+unit+')');
+    }
     clubs.forEach((name,index)=>{
       const stats=activity?.[index];
-      const net=stats?.netAfterFeeCents;
-      const transfers=stats?.transferNetCents;
-      if(!net||!transfers)return;
-      const rub=0-net.rub-transfers.rub,usd=0-net.usd-transfers.usd;
-      if(!includeZero&&!rub&&!usd&&!transfers.rub&&!transfers.usd)return;
-      const cells=[name.replace(/[\t\r\n]+/g,' '),format.format(rub/100),format.format((0-transfers.rub)/100)];
-      if(usd||transfers.usd)cells.push(format.format(usd/100),format.format((0-transfers.usd)/100));
-      lines.push(cells.join('\t'));
+      if(!stats?.netAfterFeeCents||!stats.transferNetCents)return;
+      const cells=[name.replace(/[\t\r\n]+/g,' ')];
+      let hasActivity=false;
+      for(const currency of currencies){
+        const transfer=stats.transferNetCents[currency];
+        const total=0-stats.netAfterFeeCents[currency]-transfer;
+        const sums=stats.settlement?.[currency];
+        const known=Number.isSafeInteger(sums?.debits)&&Number.isSafeInteger(sums?.credits)&&!sums.incomplete;
+        hasActivity ||= Boolean(total||transfer||sums?.debits||sums?.credits||sums?.incomplete);
+        cells.push(format.format(total/100),format.format((0-transfer)/100),
+          known?format.format(sums.debits/100):'',known?format.format(sums.credits/100):'');
+      }
+      if(includeZero||hasActivity)lines.push(cells.join('\t'));
     });
-    return lines.join('\n');
+    return lines.length?[headers.join('\t'),...lines].join('\n'):'';
   }
   async function copyClubBalanceTable(text){
     const table=document.createElement('table');

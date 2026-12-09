@@ -850,3 +850,17 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
 .card__content:has(> .view--active #desk-team.club-connected) {row-gap:0}
 .cabinet-topbar:has(+ .view--active #desk-team.club-connected) .club-ref-balance {min-height:0;padding-bottom:0}
 .view--active > .club-desk:has(> #desk-team.club-connected) {padding-top:0}
+
+.club-summary-blocks {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.22fr);gap:3px;text-align:left}
+.club-summary-block {padding:4px;align-self:stretch;font-variant-numeric:tabular-nums}
+.club-summary-block small,.club-summary-block strong,.club-summary-block span {display:block}
+.club-summary-block span {font-size:11px}
+.club-summary-block strong {font-size:clamp(11px,3vw,15px)}
+.club-summary-block.received {background:#294b36;color:#c3edb8;border-radius:6px}
+.club-summary-block.sent {background:#503536;color:#ffa3a3;border-radius:6px}
+
+.club-summary-block.personal {line-height:1.2;padding-inline:2px}
+
+.club-summary-heading {grid-column:span 2;font-size:12px;padding-inline:4px}
+
+.club-summary-block.personal small {font-size:10px;line-height:1.2}
