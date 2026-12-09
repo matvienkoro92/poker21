@@ -286,11 +286,11 @@
     const lines=[];
     const currencies=['rub'];
     if(activity?.some(row=>row?.netAfterFeeCents?.usd||row?.transferNetCents?.usd||
-      row?.personal?.usd?.debit||row?.personal?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
+      row?.personal?.payment?.usd?.debit||row?.personal?.payment?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
     const headers=['Клуб'];
     for(const currency of currencies){
       const unit=currency==='rub'?'₽':'$';
-      for(const label of ['Итого','Межклубные переводы','Списания','Начисления','Ручные списания','Ручные начисления'])headers.push(label+' ('+unit+')');
+      for(const label of ['Итого','Межклубные переводы','Итого баланс после переводов','Контрольное итого','Оборотка — списания','Оборотка — начисления','Ручные списания','Ручные начисления'])headers.push(label+' ('+unit+')');
     }
     const totals=Array(headers.length-1).fill(0);
     const formatCell=cents=>Number.isSafeInteger(cents)?format.format(cents/100):'';
@@ -301,12 +301,15 @@
       let hasActivity=false;
       for(const currency of currencies){
         const transfer=stats.transferNetCents[currency];
-        const total=0-stats.netAfterFeeCents[currency]-transfer;
+        const total=0-stats.netAfterFeeCents[currency];
         const sums=stats.settlement?.[currency];
         const known=Number.isSafeInteger(sums?.debits)&&Number.isSafeInteger(sums?.credits)&&!sums.incomplete;
-        const manual=stats.personal?.[currency];
+        const manual=stats.personal?.payment?.[currency];
         hasActivity ||= Boolean(total||transfer||manual?.debit||manual?.credit||sums?.debits||sums?.credits||sums?.incomplete);
-        amounts.push(total,0-transfer,known?sums.debits:null,known?sums.credits:null,
+        const afterTransfers=total-transfer;
+        // Exported balances use the opposite sign to the club ledger.
+        const control=manual?afterTransfers-manual.debit-manual.credit:null;
+        amounts.push(total,0-transfer,afterTransfers,control,known?sums.debits:null,known?sums.credits:null,
           manual?.debit,manual?.credit);
       }
       if(!includeZero&&!hasActivity)return;
@@ -320,9 +323,15 @@
   }
   async function copyClubBalanceTable(text){
     const table=document.createElement('table');
-    for(const line of text.split('\n')){
+    const lines=text.split('\n');
+    const totalColumns=lines[0].split('\t').map(header=>header.startsWith('Итого ')||header.startsWith('Контрольное итого '));
+    for(const line of lines){
       const row=table.insertRow();
-      for(const value of line.split('\t'))row.insertCell().textContent=value;
+      for(const [index,value] of line.split('\t').entries()){
+        const cell=row.insertCell();
+        cell.textContent=value;
+        if(totalColumns[index])cell.style.backgroundColor='#d9ead3';
+      }
     }
     const html=table.outerHTML;
     if(window.ClipboardItem&&navigator.clipboard?.write){
@@ -2179,9 +2188,11 @@
         }
       }
       let wanted=0,latestOffers;
-      const filter=field('amount','Подобрать на сумму, ₽');
+      const filter=field('amount','Подобрать сумму');
       filter.className='offer-amount-filter';
       const amountInput=filter.lastChild;
+      filter.prepend(amountInput);
+      amountInput.placeholder='Сумма, ₽';
       amountInput.type='text';amountInput.inputMode='decimal';amountInput.required=false;
       const offerSummary=node('div',''),offerResults=node('div','');
       offerSummary.className=offerResults.className='offer-list-section';
