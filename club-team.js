@@ -290,7 +290,7 @@
     const headers=['Клуб'];
     for(const currency of currencies){
       const unit=currency==='rub'?'₽':'$';
-      for(const label of ['Итого','Межклубные переводы','Итого баланс после переводов','Контрольное итого','Оборотка — списания','Оборотка — начисления','Ручные списания','Ручные начисления'])headers.push(label+' ('+unit+')');
+      for(const label of ['Итого','Межклубные переводы','Итого баланс после переводов','Ручные списания','Ручные начисления','Контрольное итого','Оборотка — списания','Оборотка — начисления'])headers.push(label+' ('+unit+')');
     }
     const totals=Array(headers.length-1).fill(0);
     const formatCell=cents=>Number.isSafeInteger(cents)?format.format(cents/100):'';
@@ -309,8 +309,8 @@
         const afterTransfers=total-transfer;
         // Exported balances use the opposite sign to the club ledger.
         const control=manual?afterTransfers-manual.debit-manual.credit:null;
-        amounts.push(total,0-transfer,afterTransfers,control,known?sums.debits:null,known?sums.credits:null,
-          manual?.debit,manual?.credit);
+        amounts.push(total,0-transfer,afterTransfers,manual?.debit,manual?.credit,control,
+          known?sums.debits:null,known?sums.credits:null);
       }
       if(!includeZero&&!hasActivity)return;
       lines.push([name.replace(/[\t\r\n]+/g,' '),...amounts.map(formatCell)].join('\t'));
@@ -318,19 +318,32 @@
         if(totals[column]!==null)totals[column]=Number.isSafeInteger(value)?totals[column]+value:null;
       });
     });
-    if(lines.length&&!includeZero)lines.push(['Итого',...totals.map(formatCell)].join('\t'));
+    if(lines.length&&!includeZero){
+      lines.push(['Итого',...totals.map(formatCell)].join('\t'));
+      const manualNet=headers.map((header,index)=>{
+        if(!header.startsWith('Ручные начисления ('))return '';
+        const debit=totals[index-2],credit=totals[index-1];
+        return debit===null||credit===null?'':formatCell(debit+credit);
+      });
+      manualNet[0]='Итого по ручным операциям';
+      lines.push(manualNet.join('\t'));
+    }
     return lines.length?[headers.join('\t'),...lines].join('\n'):'';
   }
   async function copyClubBalanceTable(text){
     const table=document.createElement('table');
     const lines=text.split('\n');
     const totalColumns=lines[0].split('\t').map(header=>header.startsWith('Итого ')||header.startsWith('Контрольное итого '));
-    for(const line of lines){
+    for(const [rowIndex,line] of lines.entries()){
+      const isFooter=rowIndex>=lines.length-2&&rowIndex>1&&(line.startsWith('Итого\t')||line.startsWith('Итого по ручным операциям\t'));
       const row=table.insertRow();
       for(const [index,value] of line.split('\t').entries()){
         const cell=row.insertCell();
         cell.textContent=value;
-        if(totalColumns[index])cell.style.backgroundColor='#d9ead3';
+        if(isFooter){
+          cell.style.backgroundColor='#b6d7a8';
+          cell.style.fontWeight='bold';
+        }else if(totalColumns[index])cell.style.backgroundColor='#d9ead3';
       }
     }
     const html=table.outerHTML;
@@ -1349,7 +1362,7 @@
     const copyDetails=details.replace(/^\+?[\d(][\d() \t\u00a0\u202f\-‐‑‒–—−]*(?=\r?$)/m,compactNumber);
     const text=[(amount+'\n'+copyDetails).trimEnd(),'',
       '❗️Строго эта сумма и банк',
-      'Отправляйте сразу, позже реквизит будет неактуален',
+      'Отправляйте, пожалуйста, сразу, позже реквизит будет неактуален',
       'По готовности отправьте чек пдф'
     ].join('\n');
     return clipboardButton(text);
@@ -2742,6 +2755,7 @@
   }
   async function work(body,originalOffer,bookingFeedback,claimButton){
     if(busy)return;
+    let bookingSaved=false;
     const claimLabel=claimButton?.textContent;
     const claimWasDisabled=claimButton?.disabled;
     if(body.action==='take'){
@@ -2778,7 +2792,15 @@
       if(body.action==='activate')checkedWriteAccessOnEntry=true;
       const writeAccess=body.action==='activate'?await inviteNotificationAccess(window.Telegram?.WebApp):null;
       if(registryAction){
-        if(body.action==='take')bookedCardToShow={id:result.bookingId||body.item,clubId:body.clubId,chatId:body.chatId};
+        if(body.action==='take'){
+          bookingSaved=true;
+          bookedCardToShow={id:result.bookingId||body.item,clubId:body.clubId,chatId:body.chatId};
+          if(claimButton){
+            claimButton.textContent='Забронировано';
+            claimButton.removeAttribute('aria-busy');
+          }
+          if(bookingFeedback)bookingFeedback.textContent='Бронь сохранена. Обновляем список…';
+        }
         const latest=await refreshVisibleList?.(true,body.action==='confirm');
         if(bookingFeedback)bookingFeedback.textContent=latest?.items.some(x=>x.id===(result.bookingId||body.item)&&x.taker)
           ?'Реквизиты забронированы.':'Бронь сохранена. Реквизиты появятся в «Моих бронях» после обновления списка.';
@@ -2833,7 +2855,7 @@
       }
     }
     finally{
-      if(claimButton){
+      if(claimButton&&!bookingSaved){
         claimButton.textContent=claimLabel;
         claimButton.disabled=claimWasDisabled;
         claimButton.removeAttribute('aria-busy');
