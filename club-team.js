@@ -292,10 +292,12 @@
       const unit=currency==='rub'?'₽':'$';
       for(const label of ['Итого','Межклубные переводы','Списания','Начисления','Ручные списания','Ручные начисления'])headers.push(label+' ('+unit+')');
     }
+    const totals=Array(headers.length-1).fill(0);
+    const formatCell=cents=>Number.isSafeInteger(cents)?format.format(cents/100):'';
     clubs.forEach((name,index)=>{
       const stats=activity?.[index];
       if(!stats?.netAfterFeeCents||!stats.transferNetCents)return;
-      const cells=[name.replace(/[\t\r\n]+/g,' ')];
+      const amounts=[];
       let hasActivity=false;
       for(const currency of currencies){
         const transfer=stats.transferNetCents[currency];
@@ -304,12 +306,16 @@
         const known=Number.isSafeInteger(sums?.debits)&&Number.isSafeInteger(sums?.credits)&&!sums.incomplete;
         const manual=stats.personal?.[currency];
         hasActivity ||= Boolean(total||transfer||manual?.debit||manual?.credit||sums?.debits||sums?.credits||sums?.incomplete);
-        cells.push(format.format(total/100),format.format((0-transfer)/100),
-          known?format.format(sums.debits/100):'',known?format.format(sums.credits/100):'',
-          manual?format.format(manual.debit/100):'',manual?format.format(manual.credit/100):'');
+        amounts.push(total,0-transfer,known?sums.debits:null,known?sums.credits:null,
+          manual?.debit,manual?.credit);
       }
-      if(includeZero||hasActivity)lines.push(cells.join('\t'));
+      if(!includeZero&&!hasActivity)return;
+      lines.push([name.replace(/[\t\r\n]+/g,' '),...amounts.map(formatCell)].join('\t'));
+      amounts.forEach((value,column)=>{
+        if(totals[column]!==null)totals[column]=Number.isSafeInteger(value)?totals[column]+value:null;
+      });
     });
+    if(lines.length&&!includeZero)lines.push(['Итого',...totals.map(formatCell)].join('\t'));
     return lines.length?[headers.join('\t'),...lines].join('\n'):'';
   }
   async function copyClubBalanceTable(text){
