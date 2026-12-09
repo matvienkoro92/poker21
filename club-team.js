@@ -286,7 +286,7 @@
     const lines=[];
     const currencies=['rub'];
     if(activity?.some(row=>row?.netAfterFeeCents?.usd||row?.transferNetCents?.usd||
-      row?.personal?.usd?.debit||row?.personal?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
+      row?.personal?.payment?.usd?.debit||row?.personal?.payment?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
     const headers=['Клуб'];
     for(const currency of currencies){
       const unit=currency==='rub'?'₽':'$';
@@ -304,7 +304,7 @@
         const total=0-stats.netAfterFeeCents[currency];
         const sums=stats.settlement?.[currency];
         const known=Number.isSafeInteger(sums?.debits)&&Number.isSafeInteger(sums?.credits)&&!sums.incomplete;
-        const manual=stats.personal?.[currency];
+        const manual=stats.personal?.payment?.[currency];
         hasActivity ||= Boolean(total||transfer||manual?.debit||manual?.credit||sums?.debits||sums?.credits||sums?.incomplete);
         const afterTransfers=total-transfer;
         // Exported balances use the opposite sign to the club ledger.
