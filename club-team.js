@@ -856,8 +856,9 @@
 
   function requisitesWarning(){
     const warning=node('p','');
-    warning.append(node('strong','Реквизиты — только проверенным игрокам.'),
-      document.createTextNode(' При повторных проблемах отключим клуб от сервиса.'));
+    warning.className='requisites-warning';
+    warning.append(node('strong','Передавайте реквизиты ТОЛЬКО проверенным игрокам.'),
+      document.createTextNode(' Если проблемы будут повторяться, нам придётся отключить ваш клуб от сервиса.'));
     return warning;
   }
   function money(value,currency){

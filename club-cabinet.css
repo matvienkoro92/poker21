@@ -876,6 +876,12 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
 #desk-team .own-club-activity > * {min-width:0}
 #desk-team .own-club-activity,
 #desk-team #club-requisite-list {grid-template-columns:minmax(0,1fr)}
+#desk-team .requisites-warning {
+  font-size:min(14px, 2.4vw);
+  line-height:1.35;
+  text-wrap:balance;
+}
+
 #desk-team .own-club-activity-actions {flex-wrap:wrap}
 html.telegram-fullscreen #app.app--view-home:has(#desk-team.club-connected) {
   clip-path:inset(var(--cabinet-fullscreen-top) 0 0);
@@ -915,8 +921,11 @@ html.telegram-fullscreen #desk-team .requisite-toolbar {top:var(--cabinet-fullsc
   #desk-team.club-connected:has(.requisite-toolbar) > section:not(:empty) {
     padding-inline:var(--registry-inset);
   }
-  #desk-team.club-connected :is(.requisite-toolbar,#club-requisite-list,.own-club-activity) {
+  #desk-team.club-connected :is(.requisite-toolbar,.own-club-activity) {
     margin-inline:calc(1px - var(--registry-inset));
+  }
+  #desk-team.club-connected #club-requisite-list {
+    margin-inline:calc(2px - var(--registry-inset));
   }
 }
 
