@@ -493,7 +493,7 @@
     const title=node('h2','Перевод');
     title.id='club-transfer-title';dialog.setAttribute('aria-labelledby',title.id);
     const form=node('form','');
-    const own=transferIdButton(data.memberships.find(c=>c.clubId===clubId).transferId,'Ваш ID: ');
+    const own=transferIdButton(clubId,'Ваш ID: ');
     const recipient=node('input',''),amount=node('input',''),account=node('select','');
     recipient.autocapitalize='characters';recipient.pattern='([Kk]\\-[0-9A-Za-z]+|[0-9]+)';recipient.required=true;
     amount.inputMode='decimal';amount.required=true;
@@ -2028,7 +2028,7 @@
       const role=node('small',c.role==='owner'?'Владелец клуба':'Сотрудник клуба');role.className='club-role';choice.append(role);
       const dashboard=node('div','');
       const requested=active;
-      const clubIdLine=transferIdButton(c.transferId,'ID ');
+      const clubIdLine=transferIdButton(c.clubId,'ID ');
       clubIdLine.className='desk-brand-club-id';
       clubName.replaceChildren(document.createTextNode(c.name),clubIdLine);
       const mainSum=node('strong','…'),paymentSum=node('strong','…');
