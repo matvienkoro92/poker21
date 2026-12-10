@@ -89,6 +89,7 @@ html.app-view-home,body:has(#app.app--view-home) {background:#f2f4f0}
 :root {--desk-paper:#faf7ef;--desk-panel:#fffcf6;--desk-text:#08231b;--desk-secondary:#4d6657;--desk-line:#bdc2ae;--desk-entry:#e3efd5;--desk-edge:#8bb47b;--desk-active:#d5eabe}
 :root[data-cabinet-theme=dark] {--desk-paper:#0a100e;--desk-panel:#191e1c;--desk-text:#f7faf6;--desk-secondary:#bacbc0;--desk-line:#37433d;--desk-entry:#102b1f;--desk-edge:#73bb80;--desk-active:#183622}
 html.app-view-home,body:has(#app.app--view-home),#app.app--view-home,#app.app--view-home .card,#app.app--view-home .card__content {background:var(--desk-paper)}
+#app.app--view-home > .card:has(.cabinet-topbar)::after {background:var(--desk-paper)}
 #app.app--view-home .card__content {padding-inline:0}
 .club-desk {--ink:var(--desk-text);--rule:var(--desk-line);--muted:var(--desk-secondary);gap:clamp(12px,3.7vw,23px);padding:clamp(9px,2.2vw,18px);color:var(--ink)}
 .desk-brand {margin:0;padding:3px 10px;gap:9px}

@@ -2779,7 +2779,8 @@
       dialog.className='club-transfer-dialog';
       dialog.setAttribute('aria-label',caption);
       dialog.append(node('h3',caption),node('p','Выберите JPG, PNG или PDF до 2 МБ.'),picker,
-        button('Закрыть',()=>dialog.close()));
+        button('Закрыть',()=>dialog.close()),
+        node('p','❗ Если чек не прикрепляется, попробуйте перезапустить приложение'));
       dialog.onclose=()=>dialog.remove();
       document.body.append(dialog);
       dialog.showModal();
