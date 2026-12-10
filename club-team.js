@@ -1,11 +1,13 @@
 (() => {
   const panel=document.getElementById('desk-team'), box=panel.querySelector('section'), status=panel.querySelector('[role=status]');
-  const networkLine=document.getElementById('network-deal-totals');
+  const networkLine=document.getElementById('network-deal-totals')||document.createElement('small');
+  networkLine.id='network-deal-totals';
+  networkLine.hidden=true;
   if(networkLine)api({action:'network-deal-totals'}).then(({count,rub,usd})=>{
     const sums=[];
     if(rub||!usd)sums.push((rub/100).toLocaleString('ru-RU')+' ₽');
     if(usd)sums.push((usd/100).toLocaleString('ru-RU')+' $');
-    networkLine.textContent='Всего сделок: '+count.toLocaleString('ru-RU')+' · '+sums.join(' + ');
+    networkLine.textContent='Всего проведено сделок: '+count.toLocaleString('ru-RU')+' · '+sums.join(' + ');
     networkLine.hidden=false;
   }).catch(()=>{});
   let noticeTimer;
@@ -502,6 +504,22 @@
   transferButton.setAttribute('aria-label','Перевод');
   transferButton.hidden=true;
   copyMiniApp.after(transferButton);
+  const headerActions=button('⋯',()=>{
+    const dialog=node('dialog','');
+    dialog.className='placement-editor header-actions-dialog';
+    dialog.setAttribute('aria-label','Действия клуба');
+    for(const [control,label] of [[clubsIcon,'Клубы'],[copyMiniApp,'Скопировать ссылку'],[transferButton,'Перевод']]){
+      if(control.hidden)continue;
+      dialog.append(button(label,()=>{dialog.close();control.click();}));
+    }
+    dialog.append(button('Закрыть',()=>dialog.close(),'secondary'));
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog);dialog.showModal();
+  });
+  headerActions.className='club-header-actions';
+  headerActions.setAttribute('aria-label','Действия клуба');
+  headerActions.setAttribute('aria-haspopup','dialog');
+  transferButton.after(headerActions);
   let transferBalances=null;
   function transferIdButton(id,prefix){
     const label=prefix+id;
@@ -733,6 +751,7 @@
   function currentBalance(rub,usd){
     const values=document.createDocumentFragment();
     for(const [cents,symbol] of [[rub,'₽'],[usd,'$']]){
+      if(symbol==='$'&&!cents)continue;
       if(values.childNodes.length)values.append(' · ');
       const amount=node('span',((cents??0)/100).toLocaleString('ru-RU')+' '+symbol);
       amount.className=cents>0?'balance-positive':cents<0?'balance-negative':'balance-zero';
@@ -886,10 +905,14 @@
   }
 
   function requisitesWarning(){
-    const warning=node('p','');
+    const warning=node('details','');
     warning.className='requisites-warning';
-    warning.append(node('strong','Передавайте реквизиты ТОЛЬКО проверенным игрокам.'),
-      document.createTextNode(' Если проблемы будут повторяться, нам придётся отключить ваш клуб от сервиса.'));
+    const summary=node('summary','');
+    const icon=node('span','i');
+    icon.className='requisites-warning-icon';
+    icon.setAttribute('aria-hidden','true');
+    summary.append(icon,node('span','Передавайте реквизиты только проверенным игрокам'));
+    warning.append(summary,node('p','Если проблемы будут повторяться, нам придётся отключить ваш клуб от сервиса.'));
     return warning;
   }
   function money(value,currency){
@@ -2314,7 +2337,7 @@
         try{localStorage.setItem('poker21-offer-columns',twoColumns?'2':'1');}catch{}
         drawItems(latestOffers);
       });
-      toggle.className='offer-layout-toggle';actions.append(toggle);
+      toggle.className='offer-layout-toggle';actions.append(toggle,networkLine);
       function drawItems(registry){
         latestOffers=registry;
         if(wanted&&bookedCardToShow?.clubId===requested&&bookedCardToShow.chatId===chatId){wanted=0;amountInput.value='';}
