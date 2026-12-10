@@ -897,7 +897,7 @@ button.club-ref-balance span:first-child {text-decoration:underline;text-underli
 html.telegram-fullscreen #app.app--view-home:has(#desk-team.club-connected) {
   clip-path:inset(var(--cabinet-fullscreen-top) 0 0);
 }
-html.telegram-fullscreen #desk-team .requisite-toolbar {top:var(--cabinet-fullscreen-top)}
+@media (min-width:601px) {html.telegram-fullscreen #desk-team .requisite-toolbar {top:var(--cabinet-fullscreen-top)}}
 
 .club-desk .desk-brand button.desk-brand-club-id {display:block;width:fit-content;min-height:24px;padding:0;border:0;background:transparent;color:var(--desk-secondary);cursor:pointer}
 
