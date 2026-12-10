@@ -1455,7 +1455,7 @@
   function matchesBookingAmount(item,cents){
     if(item.mine||item.taker||item.historyOnly||item.bookingPaused||item.currency==='usd')return false;
     const available=item.availableCents??Math.round(item.amount*100);
-    return cents>0&&cents<=available&&(cents===available||item.minimumCents>0&&cents>=item.minimumCents);
+    return cents>0&&cents<=available&&(cents===available||item.minimumCents>0&&cents>=item.minimumCents&&cents%(item.bookingStepCents||1)===0);
   }
   function chooseBookingAmount(item,configure,submit){
     const total=Math.round(item.amount*100),minimum=item.minimumCents||0;
@@ -1465,14 +1465,17 @@
     dialog.setAttribute('aria-label',title);
     const wrap=field('amount',configure?'Минимальная сумма части, ₽ (необязательно)':'Сумма брони, ₽'),input=wrap.lastChild;
     input.step='0.01';input.max=total/100;input.min=configure?'0.01':minimum/100;
+    const step=configure?1:item.bookingStepCents||1;
     input.required=!configure;
     if(configure){input.placeholder='Например, 5 000';input.value=minimum?minimum/100:'';}
     form.append(node('h3',title),node('p','Доступно '+rubles(total)),wrap);
-    form.append(node('small',configure?splitMinimumHint:'Минимум одной брони — '+rubles(minimum)));
+    form.append(node('small',configure?splitMinimumHint:'Минимум одной брони — '+rubles(minimum)+(step>1?'. Шаг — '+rubles(step):'')));
     const remainderHint=node('small','');
     remainderHint.setAttribute('aria-live','polite');form.append(remainderHint);
     input.oninput=()=>{
-      const remaining=total-Math.round(input.valueAsNumber*100);
+      const cents=Math.round(input.valueAsNumber*100);
+      input.setCustomValidity(cents<total&&cents%step?'Введите сумму, кратную '+rubles(step)+'.':'');
+      const remaining=total-cents;
       remainderHint.textContent=!configure&&input.validity.valid&&remaining>0&&remaining<minimum
         ?'После брони останется '+rubles(remaining)+'. Другой клуб сможет взять этот остаток целиком.':'';
     };
