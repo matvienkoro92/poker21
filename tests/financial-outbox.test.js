@@ -181,8 +181,8 @@ test('extension and expiry update the original booking with the same Moscow dead
 });
 
 
-test('minute recovery completes only due cabinet transfers and skips acknowledged reports', async () => {
-  const f = fixture();
+test('minute recovery completes due cabinet transfers and skips acknowledged reports', async () => {
+  const f = fixture(); f.due.clear();
   const id = 'merge:cabinet:completed-transfer';
   const key = PREFIX + id;
   const transfers = Array.from({length:14}, (_, index) => ({
@@ -207,7 +207,7 @@ test('minute recovery completes only due cabinet transfers and skips acknowledge
   assert.equal(f.values.get(key + ':delivered'), '100');
   assert.deepEqual(await drain(options), {delivered:0});
   assert.equal(sent.length, 10);
-  assert.deepEqual([...f.due.keys()], ['test','merge:cabinet:future']);
+  assert.deepEqual([...f.due.keys()], ['merge:cabinet:future']);
 });
 
 test('club deal updates deliver each original receipt privately to both platform owners once',async()=>{
@@ -263,6 +263,7 @@ test('retry of a confirmed deal only retries the outstanding group delivery',asy
 
 test('confirmation bypasses the backlog and minute recovery retries only the missing owner',async()=>{
   const f=fixture(), id='withdrawal-daily:recent', sent=[];
+  f.due.clear();
   for(let i=0;i<12;i++)f.due.set('older:'+i,0);
   f.values.set(PREFIX+id,JSON.stringify({kind:'withdrawal-daily',confirmedAt:100,rows:[]}));
   f.due.set(id,100);
@@ -312,4 +313,61 @@ test('referral credit notifies only the parent club groups in the credited curre
     assert.ok(rows[0].text.includes('Реферальный баланс: было 45,00 '+symbol+' → стало 75,00 '+symbol));
     assert.match(rows[0].text,/TELEGGGKA/);
   }
+});
+
+test('minute recovery delivers a queued withdrawal receipt once, despite unrelated backlog',async()=>{
+  const f=fixture(),id='withdrawal-paid:booking42';
+  f.due.clear();
+  for(let n=0;n<40;n++)f.due.set('deal:'+n,0);
+  f.values.set(PREFIX+id,JSON.stringify({kind:'withdrawal-paid',reservationId:'booking42',amountCents:600000,hasReceipt:true,club:'Test'}));
+  f.due.set(id,0);
+  const sent=[];
+  const opts={redis:f.redis,minuteRecovery:true,now:()=>100,send:async m=>{
+    sent.push(m);
+    return {ok:true,result:{message_id:7}};
+  }};
+  await drain(opts);
+  await drain(opts);
+  assert.equal(sent.length,2);
+  assert.equal(new Set(sent.map(m=>m.chat_id)).size,2);
+  assert.ok(sent.every(m=>m.receiptId==='booking42'));
+  assert.ok(f.values.has(PREFIX+id+':delivered'));
+  assert.equal(f.due.size,0);
+});
+
+test('cancelled notifications cannot be replayed by a direct call or a stale queue entry',async()=>{
+  const f=fixture(),calls=[];
+  f.values.set(PREFIX+'test:cancelled','100');
+  const opts={redis:f.redis,send:async m=>calls.push(m)};
+  await drain({...opts,eventId:'test'});
+  f.due.set('test',0);
+  await drain({...opts,minuteRecovery:true});
+  assert.equal(calls.length,0);
+  assert.equal(f.due.size,0);
+  assert.ok(!f.values.has(PREFIX+'test:delivered'));
+});
+
+test('minute recovery isolates malformed events and delivers ordinary work behind them',async()=>{
+  const f=fixture(), sent=[];
+  f.due.clear();
+  f.values.set(PREFIX+'bad','{');
+  f.due.set('bad',0);
+  f.due.set('test',0);
+  await drain({redis:f.redis,minuteRecovery:true,now:()=>1,send:async m=>{sent.push(m.chat_id);return {ok:true};}});
+  assert.deepEqual(sent,['a','b']);
+  assert.ok(f.due.get('bad')>1);
+  assert.equal(f.due.size,1);
+});
+
+test('permanent failures leave active queue after eight rounds without a false receipt',async()=>{
+  const f=fixture();
+  let time=100;
+  for(let n=0;n<8;n++){
+    await drain({redis:f.redis,minuteRecovery:true,now:()=>time,send:async()=>({ok:false,error_code:403})});
+    time+=4000000;
+  }
+  assert.ok(f.values.has(PREFIX+'test:failed'));
+  assert.ok(!f.values.has(PREFIX+'test:delivered'));
+  assert.ok(f.values.has(PREFIX+'test'));
+  assert.equal(f.due.size,0);
 });
