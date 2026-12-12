@@ -65,15 +65,15 @@ test('reviewed signals leave the summary but remain accessible with reversible s
   const r=ctx.playerHistoryForBinding(binding),p=r.attention[0];
   const review=require('../lib/weekly-recommendations');
   let summary=await ctx.weeklySummary('chat',binding);
-  assert.match(summary.text,/• ⭐ Gone \(gone\) — не играл в отчётную неделю/);
+  assert.match(summary.text,/• <b>⭐ Gone \(gone\)<\/b>\nНе играл в отчётную неделю/);
   await review.save(redis,'chat',binding,r,review.token(binding,r,p),'checked','admin');
   summary=await ctx.weeklySummary('chat',binding);
-  assert.doesNotMatch(summary.text,/• ⭐ Gone \(gone\)/);
+  assert.doesNotMatch(summary.text,/• <b>⭐ Gone \(gone\)/);
   assert.match(summary.text,/Проверено — 1/);
   const list=await ctx.sendPlayerHistory('chat',binding,'attention',0,1);
   assert.match(list.text,/Gone/);assert.match(list.text,/Проверено/);
   const card=await ctx.sendWeeklySignal('chat',binding,r,p,1);
-  assert.match(card.text,/Что проверить/);
+  assert.match(card.text,/Что сделать: Проверьте полноту отчёта/);
   assert.equal(card.reply_markup.inline_keyboard.filter(row=>row[0].callback_data.startsWith('weeklysignal:')).length,2);
   assert.ok(!card.reply_markup.inline_keyboard.flat().some(button=>button.callback_data.startsWith('weeklysignal:open:')));
 });
