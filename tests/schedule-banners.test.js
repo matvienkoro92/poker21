@@ -234,7 +234,7 @@ test("лидерборд: свои баннеры, навигация и пер�
   }
 });
 
-test("воскресенье: главный турнир за 5к в обоих форматах", async () => {
+test("воскресенье: нокаут прогрессив за 2 000 ₽ в обоих форматах", async () => {
   const source = fs.readFileSync(require.resolve("../lib/api-handlers/telegram-report-webhook"), "utf8");
   const callbackPattern = source.match(/const scheduleBannersFormatCallback = .*?\.match\((\/.*?\/)\)/)[1];
   const formatRegex = new RegExp(callbackPattern.slice(1, -1));
@@ -242,12 +242,12 @@ test("воскресенье: главный турнир за 5к в обоих
     const keyboard = scheduleBannerView(1, format).inlineKeyboard;
     const entry = keyboard.find(row => row[0].text === "✅ ПН").at(-1);
     assert.equal(entry.text, "ВСКР");
-    assert.ok(!keyboard.flat().some(b => b.text.includes("Главный турнир за 5к")));
+    assert.ok(!keyboard.flat().some(b => b.text.includes("Нокаут Прогрессив за 2 000 ₽")));
     assert.equal(scheduleBannerTodayPage(format, new Date("2026-11-08T12:00:00Z")), start);
     assert.equal(entry.callback_data, `schedule:banners:${format}:${start}`);
     for (let i = 0; i < count; i++) {
       const view = scheduleBannerView(start + i, format);
-      assert.match(view.text, new RegExp(`Главный турнир за 5к</b> · ${i + 1} из ${count}`));
+      assert.match(view.text, new RegExp(`Нокаут Прогрессив за 2 000 ₽</b> · ${i + 1} из ${count}`));
       assert.ok(view.inlineKeyboard.flat().some(b => b.text === "✅ ВСКР"));
       const navigation = view.inlineKeyboard.flat().filter(b => /^(⬅️|Следующий)/.test(b.text));
       assert.deepEqual(navigation.map(b => b.callback_data), [
@@ -258,12 +258,12 @@ test("воскресенье: главный турнир за 5к в обоих
         const match = button.callback_data.match(formatRegex);
         assert.ok(match);
         const selection = scheduleBannerCallbackSelection(null, match);
-        assert.match(scheduleBannerView(selection.page, selection.format).text, /Главный турнир за 5к<\/b> · 1 из/);
+        assert.match(scheduleBannerView(selection.page, selection.format).text, /Нокаут Прогрессив за 2 000 ₽<\/b> · 1 из/);
       }
-      const filename = i === 0 ? "sunday/progressive-poster.jpg" : `${format}/month3000/sunday-battle-${["pixel", "vault", "ring"][i - 1]}.jpg`;
+      const filename = `sunday/pko400-${format}-${i + 1}.jpg`;
       const file = path.join(__dirname, "../assets/schedule/banners", filename);
       const metadata = await sharp(file).metadata();
-      if (i && format === "square") assert.equal(metadata.width, metadata.height);
+      if (format === "square") assert.equal(metadata.width, metadata.height);
       else assert.ok(metadata.height / metadata.width > 1.5);
       assert.ok(view.previewUrl.includes(filename));
     }
