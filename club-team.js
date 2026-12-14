@@ -329,11 +329,11 @@
     const lines=[];
     const currencies=['rub'];
     if(activity?.some(row=>row?.netAfterFeeCents?.usd||row?.transferNetCents?.usd||
-      row?.personal?.payment?.usd?.debit||row?.personal?.payment?.usd?.credit||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
+      row?.personal?.payment?.usd?.debit||row?.personal?.payment?.usd?.credit||row?.settlement?.usd?.referral||row?.settlement?.usd?.fee||row?.settlement?.usd?.debits||row?.settlement?.usd?.credits||row?.settlement?.usd?.incomplete))currencies.push('usd');
     const headers=['Клуб'];
     for(const currency of currencies){
       const unit=currency==='rub'?'₽':'$';
-      for(const label of ['Итого','Межклубные переводы','Итого баланс после переводов','Ручные списания','Ручные начисления','Контрольное итого','Оборотка — списания','Оборотка — начисления'])headers.push(label+' ('+unit+')');
+      for(const label of ['Итого','Межклубные переводы','Итого баланс после переводов','Ручные списания','Ручные начисления','Контрольное итого','Оборотка — списания','Оборотка — начисления','Комиссия','Минус рефералы'])headers.push(label+' ('+unit+')');
     }
     const totals=Array(headers.length-1).fill(0);
     const formatCell=cents=>Number.isSafeInteger(cents)?format.format(cents/100):'';
@@ -348,12 +348,14 @@
         const sums=stats.settlement?.[currency];
         const known=Number.isSafeInteger(sums?.debits)&&Number.isSafeInteger(sums?.credits)&&!sums.incomplete;
         const manual=stats.personal?.payment?.[currency];
-        hasActivity ||= Boolean(total||transfer||manual?.debit||manual?.credit||sums?.debits||sums?.credits||sums?.incomplete);
+        hasActivity ||= Boolean(total||transfer||sums?.fee||sums?.referral||manual?.debit||manual?.credit||sums?.debits||sums?.credits||sums?.incomplete);
         const afterTransfers=total-transfer;
         // Exported balances use the opposite sign to the club ledger.
         const control=manual?afterTransfers-manual.debit-manual.credit:null;
         amounts.push(total,0-transfer,afterTransfers,manual?.debit,manual?.credit,control,
-          known?sums.debits:null,known?sums.credits:null);
+          known?sums.debits:null,known?sums.credits:null,
+          known&&!sums.feeIncomplete?sums.fee:null,
+          known&&Number.isSafeInteger(sums.referral)?0-sums.referral:null);
       }
       if(!includeZero&&!hasActivity)return;
       lines.push([name.replace(/[\t\r\n]+/g,' '),...amounts.map(formatCell)].join('\t'));
@@ -364,11 +366,12 @@
     if(lines.length&&!includeZero){
       lines.push(['Итого',...totals.map(formatCell)].join('\t'));
       const netTotals=headers.map((header,index)=>{
-        if(!header.startsWith('Ручные начисления (')&&!header.startsWith('Оборотка — начисления ('))return '';
+        if(!header.startsWith('Ручные начисления (')&&!header.startsWith('Оборотка — начисления (')&&
+          !header.startsWith('Минус рефералы ('))return '';
         const debit=totals[index-2],credit=totals[index-1];
         return debit===null||credit===null?'':formatCell(debit+credit);
       });
-      netTotals[0]='Итого по ручным операциям и оборотке';
+      netTotals[0]='Итого по ручным операциям, оборотке и комиссии за вычетом рефералов';
       lines.push(netTotals.join('\t'));
     }
     return lines.length?[headers.join('\t'),...lines].join('\n'):'';
@@ -376,9 +379,9 @@
   async function copyClubBalanceTable(text){
     const table=document.createElement('table');
     const lines=text.split('\n');
-    const totalColumns=lines[0].split('\t').map(header=>header.startsWith('Итого ')||header.startsWith('Контрольное итого '));
+    const totalColumns=lines[0].split('\t').map(header=>header.startsWith('Итого ')||header.startsWith('Контрольное итого ')||header.startsWith('Комиссия (')||header.startsWith('Минус рефералы ('));
     for(const [rowIndex,line] of lines.entries()){
-      const isFooter=rowIndex>=lines.length-2&&rowIndex>1&&(line.startsWith('Итого\t')||line.startsWith('Итого по ручным операциям и оборотке\t'));
+      const isFooter=rowIndex>=lines.length-2&&rowIndex>1&&(line.startsWith('Итого\t')||line.startsWith('Итого по ручным операциям, оборотке и комиссии за вычетом рефералов\t'));
       const row=table.insertRow();
       for(const [index,value] of line.split('\t').entries()){
         const cell=row.insertCell();
