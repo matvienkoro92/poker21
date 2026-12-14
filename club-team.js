@@ -2539,6 +2539,12 @@
               const cancel=button('Отменить бронь',()=>work({action:'cancel',item:x.id,clubId:requested,chatId}));
               cancel.className='booking-cancel';if(!x.paymentReported)actions.append(cancel);row.append(actions);
             }
+            if(x.cancelPaidAt&&x.taker&&!x.mine){
+              row.append(button('Отменить бронь',()=>{
+                confirmDeal('Отменить бронь на '+x.amount.toLocaleString('ru-RU')+' ₽? Отменяйте, только если деньги не переводили. Сумма снова станет доступна другим клубам.','Отменить бронь','danger',
+                  ()=>work({action:'cancel',item:x.id,clubId:requested,chatId,cancelPaidAt:x.cancelPaidAt}));
+              },'danger'));
+            }
             if(x.hasReceipt)row.append(button('Посмотреть чек',()=>showReceipt(x.id,requested,chatId),'secondary'));
             if(x.canDecide){
               row.append(button('Подтвердить поступление',()=>{
