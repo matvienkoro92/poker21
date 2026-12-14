@@ -593,3 +593,26 @@ test('requisite summary reads separate payment balances and never mutates Redis'
   assert.equal(await context.sendAllPaymentBalances('main', 2), true);
   assert.doesNotMatch(messages[0].text, /Два Туза|Kampashka 21|Off Cheats/);
 });
+
+test('AA Friends merge notifies the linked VAULT union once without moving its own payment balance',async()=>{
+  const group='-4701520822', club='427738';
+  const context=vm.createContext({
+    module:{exports:{}},cabinetAccountIds:async()=>new Map(),
+    clubBindingKey:id=>'binding:'+id,scanRedisKeys:async()=>['binding:'+group,'binding:-902'],
+    isMainReportChat:()=>false,ledgerAccount:id=>id,mainLedgerAccount:id=>id,
+    chatBalanceKey:id=>'main:'+id,chatBalanceUsdKey:id=>'usd:'+id,
+    chatBalanceHistoryKey:id=>id,paymentMergeHistoryKey:id=>id,
+    mergeRequisiteBalances:async(id,actor,sources)=>sources,
+  });
+  vm.runInContext(source.slice(source.indexOf('const cabinetMainLedgers='),source.indexOf('async function linkedMainBalance'))+
+    source.slice(source.indexOf('module.exports.mergeCabinetRequisiteBalances ='),source.indexOf('async function dealClubGroups(')),context);
+  for(const type of ['union','club']){
+    const rows=await context.module.exports.mergeCabinetRequisiteBalances('op','admin',{[club]:'AA Friends'},async()=>[[
+      JSON.stringify({type,clubId:club}),JSON.stringify({type:'union'})
+    ]]);
+    const row=rows.find(r=>r.source.endsWith('club-'+club)&&r.currency==='rub');
+    assert.deepEqual([...row.groupIds],[group]);
+    assert.equal(row.target,'main:'+group);
+    if(type==='union')assert.equal(rows.length,2);
+  }
+});
