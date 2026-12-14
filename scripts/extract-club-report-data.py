@@ -29,7 +29,7 @@ def main():
     start_date, end_date = match.groups()
     union_headers = [clean(cell.value) for cell in next(union.iter_rows(min_row=4, max_row=4))]
     metrics = {}
-    for row in union.iter_rows(min_row=5, values_only=True):
+    for row in union.iter_rows(min_row=5, max_col=len(union_headers), values_only=True):
         if isinstance(row[1], (int, float)):
             metrics[str(int(row[1]))] = dict(zip(union_headers, map(clean, row)))
 
@@ -37,7 +37,7 @@ def main():
     headers = [clean(cell.value) or f"Column {index}" for index, cell in enumerate(next(members.iter_rows(min_row=5, max_row=5)), 1)]
     rows_by_club = defaultdict(list)
     names = {}
-    for row in members.iter_rows(min_row=6, values_only=True):
+    for row in members.iter_rows(min_row=6, max_col=len(headers), values_only=True):
         if not isinstance(row[0], (int, float)):
             continue
         club_id = str(int(row[0]))

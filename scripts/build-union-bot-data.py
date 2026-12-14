@@ -113,7 +113,7 @@ def main():
 
     union_headers = [cell.value for cell in next(union.iter_rows(min_row=4, max_row=4))]
     club_metrics = {}
-    for row in union.iter_rows(min_row=5, values_only=True):
+    for row in union.iter_rows(min_row=5, max_col=len(union_headers), values_only=True):
         if not isinstance(row[1], (int, float)):
             continue
         values = dict(zip(union_headers, row))
@@ -162,7 +162,7 @@ def main():
     member_club_ids = set()
     active_ids = defaultdict(set)
     member_hands = defaultdict(float)
-    for row in members.iter_rows(min_row=6, values_only=True):
+    for row in members.iter_rows(min_row=6, max_col=len(member_headers), values_only=True):
         if not isinstance(row[0], (int, float)) or not isinstance(row[2], (int, float)):
             continue
         club_id = str(int(row[0]))
@@ -258,7 +258,7 @@ def main():
     overlay_index = game_headers.index("Overlay")
     game_rake = defaultdict(float)
     overlays = []
-    for row in games_sheet.iter_rows(min_row=6, values_only=True):
+    for row in games_sheet.iter_rows(min_row=6, max_col=len(game_headers), values_only=True):
         if row[type_index] is not None and isinstance(row[fee_index], (int, float)):
             game_rake[str(row[type_index])] += float(row[fee_index])
         if isinstance(row[overlay_index], (int, float)) and row[overlay_index] != 0:
@@ -269,7 +269,7 @@ def main():
     write_json(output_dir / "union-overlay-summary.json", overlay_data)
 
     raw_union_rows = []
-    for row in union.iter_rows(min_row=5, values_only=True):
+    for row in union.iter_rows(min_row=5, max_col=len(union_headers), values_only=True):
         if isinstance(row[1], (int, float)):
             raw_union_rows.append(dict(zip(union_headers, row)))
     super_league_sheet = workbook["Supper Union League Statistics"]
@@ -294,7 +294,7 @@ def main():
     league_clubs = defaultdict(dict)
     league_club_rates = {}
     super_league_total_row = None
-    for row in super_league_sheet.iter_rows(min_row=5, values_only=True):
+    for row in super_league_sheet.iter_rows(min_row=5, max_col=len(super_league_headers), values_only=True):
         league_label = str(row[super_league_name_index] or "").strip()
         if league_label.casefold() == "total":
             super_league_total_row = row
@@ -472,8 +472,11 @@ def main():
         balance_final = round(balance + fraud + overly + mtt_payout, 2)
         promo = 0
         service_percent = LEAGUE_SERVICE_PERCENT.get(row["league"], 5)
-        service = round(-commission * service_percent / 100, 2)
         refund_percent = LEAGUE_JACKPOT_REFUNDS.get(row["league"], 0)
+        if str(row["leagueId"]) == "565743":
+            service_percent = 4 if commission > 1_000_000 else 5
+            refund_percent = 60
+        service = round(-commission * service_percent / 100, 2)
         # Откат союзу считается со всего его джекпот-сбора: кеш + Jackpot 21 + MTT.
         jackpot_refund = int((row["fee"] + row["mttFee"]) * exchange_rate * refund_percent / 100)
         rebate = report_rebate(balance, start_date)
