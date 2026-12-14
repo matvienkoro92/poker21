@@ -2408,9 +2408,15 @@
           next.append(row);
         }
         offerSummary.replaceChildren(next);
+        const cancelPaidButton=(item,amount,cancelPaidAt)=>button('Отменить бронь',()=>{
+          confirmDeal('Отменить бронь на '+amount+'? Сначала проверьте, что деньги не поступили. Сумма снова станет доступна другим клубам.','Отменить бронь','danger',
+            ()=>work({action:'cancel',item,clubId:requested,chatId,cancelPaidAt}));
+        },'danger');
         const appendWithdrawalActions=(section,booking)=>{
           const item='withdrawal:'+booking.id;
           if(booking.hasReceipt)section.append(button('Посмотреть чек',()=>showReceipt(item,requested,chatId),'secondary'));
+          if(registry.canDeleteRequisites&&booking.canConfirm&&booking.paidAt)
+            section.append(cancelPaidButton(item,rubles(booking.amountCents),booking.paidAt));
           if(booking.canConfirm)section.append(button('Подтвердить поступление',()=>confirmPayment(rubles(booking.amountCents),{action:'confirm',item,clubId:requested,chatId}),'primary'));
         };
         const selected=registry.selectedBooking;
@@ -2539,12 +2545,8 @@
               const cancel=button('Отменить бронь',()=>work({action:'cancel',item:x.id,clubId:requested,chatId}));
               cancel.className='booking-cancel';if(!x.paymentReported)actions.append(cancel);row.append(actions);
             }
-            if(x.cancelPaidAt&&x.taker&&!x.mine){
-              row.append(button('Отменить бронь',()=>{
-                confirmDeal('Отменить бронь на '+x.amount.toLocaleString('ru-RU')+' ₽? Отменяйте, только если деньги не переводили. Сумма снова станет доступна другим клубам.','Отменить бронь','danger',
-                  ()=>work({action:'cancel',item:x.id,clubId:requested,chatId,cancelPaidAt:x.cancelPaidAt}));
-              },'danger'));
-            }
+            if(registry.canDeleteRequisites&&x.cancelPaidAt&&x.taker&&!x.mine)
+              row.append(cancelPaidButton(x.id,rubles(Math.round(x.amount*100)),x.cancelPaidAt));
             if(x.hasReceipt)row.append(button('Посмотреть чек',()=>showReceipt(x.id,requested,chatId),'secondary'));
             if(x.canDecide){
               row.append(button('Подтвердить поступление',()=>{
@@ -2574,6 +2576,8 @@
             row.append(contact);
           }
           if(x.canReportPaid)row.append(button('Я оплатил, не могу прикрепить чек (экстренный случай)',()=>work({action:'report-paid',item:x.id,clubId:requested,chatId}),'secondary'));
+          if((x.waitSince||x.status==='Ожидает подтверждения')&&receiptFeedback.get(x.id)?.sent)
+            receiptFeedback.delete(x.id);
           renderReceiptFeedback(row,receiptFeedback.get(x.id));
           if(!x.taker&&!inWork(x)&&!x.historyOnly){
             if(!grid.parentNode)next.append(grid);
@@ -2801,8 +2805,8 @@
     const picker=document.createElement('input');
     picker.type='file';
     picker.accept='image/jpeg,image/png,application/pdf';
-    const update=(text,pending=false,fileTooLarge=false)=>{
-      const state={text,pending,fileTooLarge};
+    const update=(text,pending=false,fileTooLarge=false,sent=false)=>{
+      const state={text,pending,fileTooLarge,sent};
       receiptFeedback.set(item,state);
       const row=document.querySelector('#club-requisite-list article[data-id="'+CSS.escape(item)+'"]');
       if(row)renderReceiptFeedback(row,state);
@@ -2842,7 +2846,7 @@
         const timeout=setTimeout(()=>controller.abort(),45000);
         try{await api({action:'paid',item,clubId,chatId,receipt},controller.signal);}
         finally{clearTimeout(timeout);}
-        update('Чек отправлен. Ждём подтверждения клуба.');
+        update('Чек отправлен. Ждём подтверждения клуба.',false,false,true);
       }catch(e){
         update(e.message||'Не удалось подтвердить отправку. Обновите карточку.');
       }finally{
