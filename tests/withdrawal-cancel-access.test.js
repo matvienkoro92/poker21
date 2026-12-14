@@ -20,7 +20,8 @@ for(const admin of [false,true])test('pending withdrawal controls and receipt st
     block("if((x.waitSince||x.status==='Ожидает подтверждения')", 'if(!x.taker&&!inWork'),context);
   assert.equal(labels.includes('Отменить бронь'),admin);
   assert.equal(hint.hidden,true);
-  assert.match(vm.runInContext('bookingInstruction(x)',context),/Ждём подтверждения/);
+  assert.equal(vm.runInContext('bookingInstruction(x)',context),'Чек отправлен. Ждём подтверждения от получателя.');
+  assert.equal(vm.runInContext("bookingInstruction({...x,id:'other'})",context),'Ждём подтверждения оплаты от получателя.');
   labels.length=0;
   vm.runInContext('appendWithdrawalActions(row,{id:"test",amountCents:300000,paidAt:123,canConfirm:true})',context);
   assert.equal(labels.includes('Отменить бронь'),admin);

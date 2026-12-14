@@ -1432,7 +1432,10 @@
       if(x.paymentStage==='awaiting_receipt')return 'Прикрепите чек на '+amount+deadline+'.';
       if(x.canMarkPaid)return 'Переведите '+amount+' и отметьте оплату'+deadline+'.';
       if(x.canSendReceipt)return 'Переведите '+amount+' и прикрепите чек'+deadline+'.';
-      if(x.waitSince||x.status==='Ожидает подтверждения')return 'Вы отметили оплату. Ждём подтверждения от получателя.';
+      if(x.waitSince||x.status==='Ожидает подтверждения'){
+        const sent=x.hasReceipt||String(x.id).startsWith('withdrawal:');
+        return sent?'Чек отправлен. Ждём подтверждения от получателя.':'Ждём подтверждения оплаты от получателя.';
+      }
     }
     return '';
   }
@@ -2846,7 +2849,7 @@
         const timeout=setTimeout(()=>controller.abort(),45000);
         try{await api({action:'paid',item,clubId,chatId,receipt},controller.signal);}
         finally{clearTimeout(timeout);}
-        update('Чек отправлен. Ждём подтверждения клуба.',false,false,true);
+        update('Чек отправлен. Ждём подтверждения от получателя.',false,false,true);
       }catch(e){
         update(e.message||'Не удалось подтвердить отправку. Обновите карточку.');
       }finally{
