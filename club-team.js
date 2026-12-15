@@ -1592,10 +1592,12 @@
     limits.replaceChildren();
     for(const [label,value] of [
       ['Кредитный лимит',room.limit],
-      ['Доступно к размещению',room.available],
-      ['Ваш баланс по реквизитам',room.balance],
-      ['Занято заявками',room.reserved]
+      ['Основной баланс',room.mainBalance??0],
+      ['Баланс по реквизитам',room.balance],
+      ['Занято заявками',room.reserved],
+      ['Доступно к размещению',room.available]
     ])limits.append(metric(label,rubles(value)));
+    limits.lastElementChild.style.gridColumn='1 / -1';
     }
     updateLimits(room);
 

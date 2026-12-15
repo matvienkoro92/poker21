@@ -597,7 +597,7 @@ test('requisite summary reads separate payment balances and never mutates Redis'
 test('AA Friends merge notifies the linked VAULT union once without moving its own payment balance',async()=>{
   const group='-4701520822', club='427738';
   const context=vm.createContext({
-    module:{exports:{}},cabinetAccountIds:async()=>new Map(),
+    module:{exports:{}},clubCredit:require("../lib/club-credit"),cabinetAccountIds:async()=>new Map(),
     clubBindingKey:id=>'binding:'+id,scanRedisKeys:async()=>['binding:'+group,'binding:-902'],
     isMainReportChat:()=>false,ledgerAccount:id=>id,mainLedgerAccount:id=>id,
     chatBalanceKey:id=>'main:'+id,chatBalanceUsdKey:id=>'usd:'+id,
