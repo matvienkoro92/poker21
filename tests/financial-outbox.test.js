@@ -371,3 +371,27 @@ test('permanent failures leave active queue after eight rounds without a false r
   assert.ok(f.values.has(PREFIX+'test'));
   assert.equal(f.due.size,0);
 });
+
+test('migration redirects only the pending group notice and preserves its delivery marker',async()=>{
+  const f=fixture(), id='deal:upgrade', sent=[];
+  const item={amountCents:301000,owner:{id:'a',name:'A'},payer:{id:'b',name:'B'},
+    balanceOperation:{feeCents:0,ownerDeltaCents:-301000,payerDeltaCents:301000}};
+  f.values.set(PREFIX+id,JSON.stringify({kind:'deal',item,groupChats:{owner:'-1',payer:'-2'},ownerAfter:0,payerAfter:301000}));
+  f.values.set('poker21:club-cabinet:access:v1',JSON.stringify({clubs:{a:{owner:'11'},b:{owner:'22'}}}));
+  const options={redis:f.redis,eventId:id,send:async body=>{
+    sent.push(body.chat_id);
+    if(body.chat_id==='-1')return {ok:false,error_code:400};
+    return {ok:true,result:{message_id:9}};
+  }};
+  await drain(options);
+  sent.length=0;
+  const ledger=require('../lib/club-ledger-account');
+  await ledger.withCabinetLinks(async()=>[{result:['a','-10099']},{result:['-1','-10099']}],async()=>{
+    assert.equal(ledger.ledgerAccount('-1'),'-10099');
+    assert.equal(ledger.ledgerAccount('club-a'),'-10099');
+    await drain(options);
+    await drain(options);
+  });
+  assert.deepEqual(sent,['-10099']);
+  assert.equal(ledger.ledgerAccount('-1'),'-1');
+});
