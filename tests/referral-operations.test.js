@@ -53,3 +53,17 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
   assert.equal(updated.rows.length,2); // The parent is still a participant.
   assert.equal(updated.rows[0][2], '—');
 });
+
+test('Kampashka starts with four editable direct referrals without overriding saved choices', () => {
+  const {seedKampashka, directReferrals, updateRule} = require('../lib/club-referrals');
+  const state = {clubs:{}};
+  const list = () => directReferrals('680649',state,new Map()).map(c=>c.id).sort();
+  assert.equal(seedKampashka(state,'first'),true);
+  assert.deepEqual(list(),['180213','342648','535731','7777777']);
+  updateRule(state,'7777777','',0,'first','second');
+  updateRule(state,'342648','680649','0.35','first','second');
+  updateRule(state,'535731','180213',1,'first','second');
+  assert.equal(seedKampashka(state),false);
+  assert.deepEqual(list(),['180213','342648']);
+  assert.equal(state.clubs['342648'].referralRules.at(-1).bp,35);
+});
