@@ -4,22 +4,23 @@ const vm = require('node:vm');
 const source = require('node:fs').readFileSync(require.resolve('../lib/api-handlers/telegram-report-webhook'), 'utf8');
 
 test('Antireg counts internal deals once and keeps referral credits out of the operations export', async () => {
-  const ids = ['999','888','777','666'];
+  const ids = ['380971','342895','777','666'];
   const times = [999,1000,1999,2000];
   const state = {clubs:Object.fromEntries(ids.map(id => [id, {referralRules:id === ids[0] ? [] : [{parent:ids[0]}]}]))};
   const names = new Map(ids.map((id,i) => [id,['Кампашка','клуб 13','Новый клуб','ГК покер'][i]]));
+  let binding = {type:'club',clubId:ids[0]};
   const context = vm.createContext({
     require: name => name === '../club-team' ? {clubDirectory:()=>names} : require('../lib/club-referrals'),
-    ANTIREG_REPORT_CHAT_ID:'group', clubBindingKey:id=>'binding:'+id, escapeTelegramHtml:String,
-    ledgerAccount: String, PAYMENT_DETAILS_INDEX_KEY: 'index',
+    clubCredit:require('../lib/club-credit'), clubBindingKey:id=>'binding:'+id, escapeTelegramHtml:String,
+    ...require('../lib/club-ledger-account'), PAYMENT_DETAILS_INDEX_KEY: 'index',
     scanRedisKeys: async (pattern, name) => {
       if (name === 'refs.history') return [...times,1000];
 
       return ids.map(id => pattern.slice(0,-1) + 'club-' + id);
     },
     redisPipeline: async (commands, {context}) => commands.map(([,key], i) => {
-      if (context === 'refs.directory') return {result:JSON.stringify(i ? state : {type:'club',clubId:ids[0]})};
-      if (context === 'refs.commission') assert.equal(key,'poker21:club-referrals:999:history');
+      if (context === 'refs.directory') return {result:JSON.stringify(i ? state : binding)};
+      if (context === 'refs.commission') assert.equal(key,'poker21:club-referrals:380971:history');
       if (context === 'refs.bindings') return {result:null};
       if (context === 'refs.transfers') return {result:[2000,1000].map(timestamp => JSON.stringify({
         timestamp, comment:'Перенос в основной баланс', operationId:'cabinet:'+timestamp+':'+i,
@@ -35,7 +36,7 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
   });
   vm.runInContext(source.slice(source.indexOf('async function referralRequisiteSummary'),source.indexOf('async function sendAllPaymentBalances')),context);
   const report = {};
-  const text = await context.referralRequisiteSummary(report);
+  const text = await context.referralRequisiteSummary('-1004391487736',report);
   assert.match(text,/-59030 ₽ итого/);
   assert.match(text,/Всего сделок: 2/);
   assert.match(text,/Реф комиссия итого: 2,5 ₽/);
@@ -43,11 +44,23 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
     ['1000','клуб 13','Кампашка',151.25], ['1999','клуб 13','Кампашка',151.25],
   ]);
   assert.match(text,/Новый клуб/);
-  state.clubs['888'].referralRules.push({parent:'777'});
+  binding = {type:'union'};
+  names.set(ids[0],'BRO.POKER');
+  names.set(ids[1],'LudoFriend');
+  const bro = {};
+  const summary = await context.referralRequisiteSummary('-5039325285',bro);
+  assert.match(summary,/BRO.POKER/);
+  assert.match(summary,/LudoFriend/);
+  assert.equal(bro.rows[0][2],'LudoFriend');
+  assert.equal(await context.referralRequisiteSummary('-123',{}),null);
+  binding = {type:'club',clubId:'777'};
+  assert.equal(await context.referralRequisiteSummary('-5039325285',{}),null);
+  binding = {type:'club',clubId:ids[0]};
+  state.clubs['342895'].referralRules.push({parent:'777'});
   state.clubs['777'].referralRules.push({parent:''});
   const updated = {};
-  const next = await context.referralRequisiteSummary(updated);
-  assert.doesNotMatch(next,/Новый клуб|клуб 13/);
+  const next = await context.referralRequisiteSummary('-1004391487736',updated);
+  assert.doesNotMatch(next,/Новый клуб|LudoFriend/);
   assert.match(next,/Реф комиссия итого: 0 ₽/);
   assert.match(next,/-84520 ₽ итого/);
   assert.equal(updated.rows.length,2); // The parent is still a participant.
@@ -66,4 +79,32 @@ test('Kampashka starts with four editable direct referrals without overriding sa
   assert.equal(seedKampashka(state),false);
   assert.deepEqual(list(),['180213','342648']);
   assert.equal(state.clubs['342648'].referralRules.at(-1).bp,35);
+});
+
+test('Telegram sends the summary and workbook to the requesting group only', async () => {
+  const calls = [];
+  const context = vm.createContext({
+    res:{status:()=>({json:value=>value})},
+    isPublicScheduleChat:chat=>chat.public,
+    referralRequisiteSummary:async (chat,report)=>{
+      if (chat !== '-5039325285') return null;
+      report.rows = [];
+      return 'BRO.POKER';
+    },
+    telegram:async (method,body)=>{calls.push([method,body.chat_id]);return {ok:true};},
+    sendReferralOperations:async chat=>{calls.push(['xlsx',chat]);return true;},
+  });
+  const start = source.indexOf('  const chatId = String(message.chat.id);\n  if (/^\\/реквизиты');
+  const end = source.indexOf('  if (/^\\/добавить',start);
+  assert.ok(start>=0 && end>start);
+  vm.runInContext('async function route(message,update){'+source.slice(start,end)+'}',context);
+  const msg={text:'/реквизиты рефы',chat:{id:-5039325285,type:'group'}};
+  await context.route(msg,{edited_message:msg});
+  for(const chat of [{...msg.chat,type:'private'},{...msg.chat,public:true},{...msg.chat,id:-123}]) {
+    const message={...msg,chat};
+    await context.route(message,{message});
+  }
+  assert.deepEqual(calls,[]);
+  await context.route(msg,{message:msg});
+  assert.deepEqual(calls,[['sendMessage','-5039325285'],['xlsx','-5039325285']]);
 });
