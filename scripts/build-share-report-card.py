@@ -66,6 +66,8 @@ def main():
     for kind, item_id, label, percent in RULES:
         source = clubs.get(item_id) if kind == "club" else leagues.get(item_id)
         rake = float((source or {}).get("rake", 0)) if kind == "club" else float((source or {}).get("feeTotal", 0)) * float((source or {}).get("exchangeRate", 1))
+        if item_id == "184285" and jackpot["startDate"] >= "2026-12-14" and rake > 500_000:
+            percent = 7
         amount = round_money(Decimal(str(rake)) * Decimal(str(percent)) / 100)
         if rake != 0 or amount != 0:
             rows.append((percent, label, rake, amount))
@@ -113,7 +115,10 @@ def main():
 
     output = Path(sys.argv[3])
     output.parent.mkdir(parents=True, exist_ok=True)
-    image.quantize(colors=16, method=Image.Quantize.MEDIANCUT).save(output, format="PNG", optimize=True)
+    for colors in (16, 12, 8, 6):
+        image.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(output, format="PNG", optimize=True)
+        if output.stat().st_size <= 51200:
+            break
     print(output)
 
 

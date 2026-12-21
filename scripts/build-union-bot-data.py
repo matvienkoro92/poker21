@@ -473,6 +473,8 @@ def main():
         promo = 0
         service_percent = LEAGUE_SERVICE_PERCENT.get(row["league"], 5)
         refund_percent = LEAGUE_JACKPOT_REFUNDS.get(row["league"], 0)
+        if str(row["leagueId"]) == "184285" and start_date >= "2026-12-14" and commission > 500_000:
+            service_percent = 7
         if str(row["leagueId"]) == "565743":
             service_percent = 4 if commission > 1_000_000 else 5
             refund_percent = 60
