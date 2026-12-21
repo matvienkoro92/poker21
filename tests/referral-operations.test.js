@@ -31,17 +31,17 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
       }))};
       assert.equal(context,'refs.payments');
       return {result:JSON.stringify({confirmedAt:key, status:'confirmed', id:key, amountCents:15125,
-        owner:{chatId:'club-'+ids[0]}, payer:{chatId:'club-'+ids[1]}})};
+        owner:{chatId:'club-'+ids[key===1999?2:0],name:names.get(ids[0])}, payer:{chatId:'club-'+ids[1]}})};
     }),
   });
   vm.runInContext(source.slice(source.indexOf('async function referralRequisiteSummary'),source.indexOf('async function sendAllPaymentBalances')),context);
   const report = {};
   const text = await context.referralRequisiteSummary('-1004391487736',report);
-  assert.match(text,/-59030 ₽ итого/);
+  assert.match(text,/27470 ₽ итого/);
   assert.match(text,/Всего сделок: 2/);
   assert.match(text,/Реф комиссия итого: 2,5 ₽/);
-  assert.deepEqual(Array.from(report.rows, row => Array.from(row).slice(1)), [
-    ['1000','клуб 13','Кампашка',151.25], ['1999','клуб 13','Кампашка',151.25],
+  assert.deepEqual(Array.from(report.files.find(f=>f.name==="клуб 13").rows, row => Array.from(row).slice(1)), [
+    ['1000','клуб 13','Кампашка',151.25], ['1999','клуб 13','Новый клуб',151.25],
   ]);
   assert.match(text,/Новый клуб/);
   binding = {type:'union'};
@@ -49,9 +49,13 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
   names.set(ids[1],'LudoFriend');
   const bro = {};
   const summary = await context.referralRequisiteSummary('-5039325285',bro);
-  assert.match(summary,/BRO.POKER/);
+  assert.doesNotMatch(summary,/BRO.POKER/);
   assert.match(summary,/LudoFriend/);
-  assert.equal(bro.rows[0][2],'LudoFriend');
+  assert.equal(bro.files.length,3);
+  assert.ok(!bro.files.some(f=>f.name==='BRO.POKER'));
+  assert.equal(bro.files.find(f=>f.name==='LudoFriend').rows[0][3],'BRO.POKER');
+  assert.equal(bro.files.find(f=>f.name==='Новый клуб').rows.length,1);
+  assert.equal(bro.files.find(f=>f.name==='ГК покер').rows.length,0);
   assert.equal(await context.referralRequisiteSummary('-123',{}),null);
   binding = {type:'club',clubId:'777'};
   assert.equal(await context.referralRequisiteSummary('-5039325285',{}),null);
@@ -62,9 +66,10 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
   const next = await context.referralRequisiteSummary('-1004391487736',updated);
   assert.doesNotMatch(next,/Новый клуб|LudoFriend/);
   assert.match(next,/Реф комиссия итого: 0 ₽/);
-  assert.match(next,/-84520 ₽ итого/);
-  assert.equal(updated.rows.length,2); // The parent is still a participant.
-  assert.equal(updated.rows[0][2], '—');
+  assert.match(next,/1980 ₽ итого/);
+  assert.equal(updated.files.length,1);
+  assert.equal(updated.files[0].rows.length,0);
+  assert.match(next,/Всего сделок: 0/);
 });
 
 test('Kampashka starts with four editable direct referrals without overriding saved choices', () => {
@@ -88,11 +93,11 @@ test('Telegram sends the summary and workbook to the requesting group only', asy
     isPublicScheduleChat:chat=>chat.public,
     referralRequisiteSummary:async (chat,report)=>{
       if (chat !== '-5039325285') return null;
-      report.rows = [];
+      report.files = [{name:'LudoFriend'},{name:'TELEGGGKA'}];
       return 'BRO.POKER';
     },
     telegram:async (method,body)=>{calls.push([method,body.chat_id]);return {ok:true};},
-    sendReferralOperations:async chat=>{calls.push(['xlsx',chat]);return true;},
+    sendReferralOperations:async (chat,msg,file)=>{calls.push(['xlsx',chat,file.name]);return true;},
   });
   const start = source.indexOf('  const chatId = String(message.chat.id);\n  if (/^\\/реквизиты');
   const end = source.indexOf('  if (/^\\/добавить',start);
@@ -106,5 +111,20 @@ test('Telegram sends the summary and workbook to the requesting group only', asy
   }
   assert.deepEqual(calls,[]);
   await context.route(msg,{message:msg});
-  assert.deepEqual(calls,[['sendMessage','-5039325285'],['xlsx','-5039325285']]);
+  assert.deepEqual(calls,[['sendMessage','-5039325285'],['xlsx','-5039325285','LudoFriend'],['xlsx','-5039325285','TELEGGGKA']]);
+});
+
+test('Excel document and caption identify the referral and transfer period', async () => {
+  let form;
+  const context = vm.createContext({FormData,Blob,AbortSignal,BOT_TOKEN:'test',
+    require:()=>require('../lib/table-xlsx'),
+    fetch:async (_,options)=>{form=options.body; return {json:async()=>({ok:true})};},
+  });
+  vm.runInContext(source.slice(source.indexOf('async function sendReferralOperations'), source.indexOf('async function sendAllPaymentBalances')),context);
+  await context.sendReferralOperations('-1',5,{name:'LudoFriend', dates:'14.12.2026 — 21.12.2026',
+    period:'14.12.2026, 03:53:56 — 21.12.2026, 03:17:37 МСК',rows:[['14.12.2026','abc','LudoFriend','BRO.POKER',100]]});
+  const file=form.get('document');
+  assert.equal(file.name,'LudoFriend — 14.12.2026 — 21.12.2026.xlsx');
+  assert.match(form.get('caption'),/^LudoFriend .*\n14\.12\.2026, .*МСК$/);
+  assert.ok(file.size>0);
 });
