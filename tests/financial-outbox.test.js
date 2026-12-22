@@ -395,3 +395,20 @@ test('migration redirects only the pending group notice and preserves its delive
   assert.deepEqual(sent,['-10099']);
   assert.equal(ledger.ledgerAccount('-1'),'-1');
 });
+
+test('club transfer shows each club its own balance and both sides to shared viewers',()=>{
+  const {messages}=require('../lib/financial-outbox');
+  const event={kind:'club-transfer',text:'A & B → <club>',currency:'₽',fromName:'A & B',toName:'<club>',
+    recipients:['1','2','3'],groupChats:['-11','-22','-11'],debitViewers:['1','3','-11'],creditViewers:['2','3','-22'],
+    beforeDebit:'5000000',afterDebit:'0',beforeCredit:'-10000',afterCredit:'4890000'};
+  const rows=messages(event);
+  assert.equal(rows.length,5);
+  for(const r of rows){
+    const text=r.text.replace(/\u00a0/g,' ');
+    assert.equal(text.includes('было <b>50 000 ₽</b> → стало <b>0 ₽</b>'),event.debitViewers.includes(r.chat_id));
+    assert.equal(text.includes('было <b>-100 ₽</b> → стало <b>48 900 ₽</b>'),event.creditViewers.includes(r.chat_id));
+    assert.ok(text.includes('A &amp; B → &lt;club&gt;'));
+  }
+  assert.match(messages({...event,currency:'$',afterDebit:'123'})[0].text,/1,23 \$/);
+  assert.deepEqual(messages({kind:'club-transfer',text:'old',recipients:['1']}),[{chat_id:'1',text:'old'}]);
+});
