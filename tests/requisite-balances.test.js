@@ -430,13 +430,13 @@ test('history lets the user choose a Moscow week and separates both ledgers', as
     getPaymentBalanceHistory: async (_, limit) => { assert.equal(limit, Infinity); return [{ timestamp: '2026-09-06T20:30:00Z', actor: 'payment' }]; },
     ledgerPeer:()=> 'club-380971', mainLedgerAccount:()=>'-5039325285',
     isRedisConfigured:()=>true,
-    require: path=>path.endsWith('club-credit')?{directAccounts:new Map()}:path.endsWith('club-transfers')?{history:'transfers'}:{fillDealBalances:async()=>{}},
+    require: path=>path.endsWith('settlement-commission')?{periodLine:()=>''}:path.endsWith('club-credit')?{directAccounts:new Map()}:path.endsWith('club-transfers')?{history:'transfers'}:{fillDealBalances:async()=>{}},
     redisPipeline:async()=>[{result:['paymentRub','rub'].map(account=>JSON.stringify({
       account,clubId:'333880',to:'380971',fromName:'PPC',toName:'BRO',amount:1000000,
       recipientAfter:1200000,at:Date.parse('2026-09-06T20:59:00Z')
     }))}],
     formatBalanceOwner: () => 'клуба',
-    formatBalanceHistoryEntry: entry => entry.actor,
+    formatBalanceHistoryEntry: entry => [entry.actor, entry.balanceLine].filter(Boolean).join('\n'),
     telegram: async (_, body) => { calls.push(body); return { ok: true }; },
   });
   vm.runInContext(source.slice(source.indexOf('function balanceHistoryWeek('), source.indexOf('function paymentDetailsStatusText(')), context);
