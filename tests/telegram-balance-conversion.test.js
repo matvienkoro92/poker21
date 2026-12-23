@@ -36,7 +36,10 @@ for(const [command,rub,usd,r,u] of [
 ]) test(command+' '+rub+' '+usd,async()=>{
   const ctx=fixture(rub,usd);
   const text=await ctx.run(command);
-  assert.match(text,/Основной баланс/);
+  assert.deepEqual(text.split('\n').slice(1),[
+    'Основной баланс: '+ctx.formatBalanceAmount(r,'₽'),
+    'Основной баланс: '+ctx.formatBalanceAmount(u,'$')
+  ]);
   const [a,b,c,entry,operation,d,source]=ctx.args;
   assert.deepEqual([a,b,c,d,source].map(Number),[rub,usd,r,u,command.includes('в доллары')?rub:usd]);
   for(const data of [entry,operation].map(s=>JSON.parse(s))){
