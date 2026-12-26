@@ -62,3 +62,15 @@ test('do not erase tiny amounts, handle duplicate and concurrent edits',async()=
   assert.match(await fixture(100,0,'duplicate').run(rubles),/уже выполнен/);
   assert.match(await fixture(100,0,'changed').run(rubles),/изменился/);
 });
+
+test('short conversion commands use the same balance handler in both directions', () => {
+  const {parseBalanceCommand: parse} = fixture();
+  for (const payload of ['доллары в рубли курс 87', 'рубли в доллары курс 87,2']) {
+    const expected = parse('/баланс перевести ' + payload);
+    assert.equal(expected.action, 'convert');
+    assert.deepEqual(parse('/перевести ' + payload), expected);
+    assert.deepEqual(parse('/перевести@Poker21_bot ' + payload), expected);
+  }
+  assert.equal(parse('/перевести доллары в рубли курс 0').action, 'invalid');
+  assert.equal(parse('/перевести 100р'), null);
+});
