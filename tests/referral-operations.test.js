@@ -10,6 +10,7 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
   const names = new Map(ids.map((id,i) => [id,['Кампашка','клуб 13','Новый клуб','ГК покер'][i]]));
   let binding = {type:'club',clubId:ids[0]};
   const context = vm.createContext({
+    isAntiregReportChat: id => id === '-1004391487736',
     require: name => name === '../club-team' ? {clubDirectory:()=>names} : require('../lib/club-referrals'),
     clubCredit:require('../lib/club-credit'), clubBindingKey:id=>'binding:'+id, escapeTelegramHtml:String,
     ...require('../lib/club-ledger-account'), PAYMENT_DETAILS_INDEX_KEY: 'index',
@@ -24,7 +25,7 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
       if (context === 'refs.bindings') return {result:null};
       if (context === 'refs.transfers') return {result:[2000,1000].map(timestamp => JSON.stringify({
         timestamp, comment:'Перенос в основной баланс', operationId:'cabinet:'+timestamp+':'+i,
-        rub:{cents:[8650000,-1683000,-866000,-198000][i]},
+        rub:{cents:[8650000,-1683000,-866000,-198000,-10000,-20000,-30000][i]},
       }))};
       if (context === 'refs.commission') return {result:times.map(at => JSON.stringify({
         at, child:ids[1], currency:'rub', credit:125,
@@ -44,6 +45,20 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
     ['1000','клуб 13','Кампашка',151.25], ['1999','клуб 13','Новый клуб',151.25],
   ]);
   assert.match(text,/Новый клуб/);
+  const extra = ['964699','577707','535731'];
+  ids.push(...extra);
+  extra.forEach((id,i) => {
+    names.set(id,['Kings KO','Joker Poker','CHICAGO.21'][i]);
+    state.clubs[id] = {referralRules:[{parent:i===2?'680649':ids[0]}]};
+  });
+  const special = {};
+  const result = await context.referralRequisiteSummary('-1004391487736',special);
+  assert.doesNotMatch(result,/Kings KO|Joker Poker/);
+  assert.match(result,/300 ₽ CHICAGO.21/);
+  assert.match(result,/27770 ₽ итого/);
+  assert.deepEqual(Array.from(special.files,f=>f.name).sort(),['CHICAGO.21','ГК покер','Новый клуб','клуб 13']);
+  ids.splice(4);
+  for (const id of extra) delete state.clubs[id];
   binding = {type:'union'};
   names.set(ids[0],'BRO.POKER');
   names.set(ids[1],'LudoFriend');
@@ -67,7 +82,7 @@ test('Antireg counts internal deals once and keeps referral credits out of the o
   assert.doesNotMatch(next,/Новый клуб|LudoFriend/);
   assert.match(next,/Реф комиссия итого: 0 ₽/);
   assert.match(next,/1980 ₽ итого/);
-  assert.equal(updated.files.length,1);
+  assert.equal(updated.files.length,2);
   assert.equal(updated.files[0].rows.length,0);
   assert.match(next,/Всего сделок: 0/);
 });
