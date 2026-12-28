@@ -21,6 +21,7 @@ RULES = [
     ("league", "398790", "ONLYSTARS", 5), ("league", "935974", "QUASAR", 5),
     ("league", "287920", "BRAZIL", 5), ("league", "685702", "BG Union", 8),
     ("league", "538879", "Bro Poker", 5), ("league", "993268", "Poker 2025", 10),
+    ("league", "565743", "ALPHA ALLIANCE", 5),
     ("league", "596499", "AF UNION", 5),
     ("league", "360281", "Family Oushan", 10), ("league", "544305", "POKER21 PHILIPPINES", 5),
     ("league", "9966", "casino masino", 5),
@@ -66,6 +67,8 @@ def main():
     for kind, item_id, label, percent in RULES:
         source = clubs.get(item_id) if kind == "club" else leagues.get(item_id)
         rake = float((source or {}).get("rake", 0)) if kind == "club" else float((source or {}).get("feeTotal", 0)) * float((source or {}).get("exchangeRate", 1))
+        if item_id == "565743" and rake > 1_000_000:
+            percent = 4
         if item_id == "184285" and jackpot["startDate"] >= "2026-12-14" and rake > 500_000:
             percent = 7
         amount = round_money(Decimal(str(rake)) * Decimal(str(percent)) / 100)
