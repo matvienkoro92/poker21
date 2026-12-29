@@ -475,11 +475,13 @@ def main():
         refund_percent = LEAGUE_JACKPOT_REFUNDS.get(row["league"], 0)
         if str(row["leagueId"]) == "184285" and start_date >= "2026-12-14" and commission > 500_000:
             service_percent = 7
+        if str(row["leagueId"]) == "888888" and start_date >= "2026-12-21":
+            refund_percent = 50
         if str(row["leagueId"]) == "565743":
             service_percent = 4 if commission > 1_000_000 else 5
             refund_percent = 60
         service = round(-commission * service_percent / 100, 2)
-        # Откат союзу считается со всего его джекпот-сбора: кеш + Jackpot 21 + MTT.
+        # Откат союзу считается со всего его джекпот-сбора: кеш + MTT.
         jackpot_refund = int((row["fee"] + row["mttFee"]) * exchange_rate * refund_percent / 100)
         rebate = report_rebate(balance, start_date)
         total = round(balance_final + promo + service + jackpot_refund + rebate.get("rebate", 0), 2)
