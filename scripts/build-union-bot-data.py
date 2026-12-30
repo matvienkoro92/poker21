@@ -32,6 +32,14 @@ LEAGUE_SERVICE_PERCENT = {
     "AQUARIUM": 6,
 }
 
+CLUB_RATES_FROM_20261221 = {
+    "818342": 15,  # VERSAL
+    "974176": 13,  # CORONA
+    "378769": 13,  # KARAVAN
+    "592717": 15,  # POKER 21
+    "551316": 15,  # HILTON
+}
+
 CLUB_SERVICE_PERCENT = {
     "Kings KO": 8,
     "Fish Hunter": 15,
@@ -531,6 +539,8 @@ def main():
         commission = round(source_metrics["rake"], 2)
         balance = round(winnings + commission, 2)
         service_percent = CLUB_SERVICE_PERCENT.get(club_name, 10)
+        if start_date >= "2026-12-21":
+            service_percent = CLUB_RATES_FROM_20261221.get(club_id, service_percent)
         service = round(-commission * service_percent / 100, 2)
         salary = CLUB_SALARY.get(club_name, 0)
         mtt_payout = round(source_metrics["jackpotMttPayout"], 2) if separate_mtt_payout else 0
