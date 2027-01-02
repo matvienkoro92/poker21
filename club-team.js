@@ -822,6 +822,66 @@
   weekly.hidden=true;
   const manual=section('Провести сделку вручную',issuer.parentElement);
   weekly.after(manual);manual.hidden=true;manual.classList.add('club-issuer');
+  const journal=section('Журнал чеков',issuer.parentElement);
+  manual.after(journal);journal.hidden=true;journal.classList.add('club-issuer','owner-hub');
+  const journalDay=node('input',''),journalSearch=node('input',''),journalBody=node('div','');
+  journalDay.type='date';journalDay.setAttribute('aria-label','Дата по Москве');
+  journalDay.value=new Date(Date.now()+10800000).toISOString().slice(0,10);
+  journalSearch.type='search';journalSearch.placeholder='Клуб, сумма, ID или причина';
+  const eventNames={
+    large:'Файл больше 2 МБ',empty:'Пустой файл',format:'Нужен JPG, PNG или PDF',busy:'Другое действие ещё выполняется',
+    reading:'Выбран файл',sending:'Начата отправка',readError:'Ошибка чтения файла',timeout:'За 45 секунд нет ответа',
+    network:'Нет связи с кабинетом',http:'Ответ HTTP',invalidResponse:'Не удалось разобрать ответ',
+    received:'Запрос получен',saved:'Чек сохранён',unavailable:'Бронь недоступна (истекла, отменена или уже обработана)',
+    badFile:'Сервер отклонил формат или размер файла',invalid:'Некорректный запрос',denied:'Нет доступа',missing:'Заявка не найдена',
+    conflict:'Статус заявки изменился',largeServer:'Запрос слишком большой',limited:'Слишком много запросов',
+    service:'Сервис временно недоступен',serverError:'Ошибка сервера, проверьте статус',upstreamTimeout:'Реестр не ответил вовремя'
+  };
+  let journalRows=[],journalVersion=0;
+  function paintJournal(){
+    const groups=new Map();
+    for(const r of journalRows){
+      const id=JSON.stringify([r.clubId,r.actor,r.item,r.attempt]);
+      if(!groups.has(id))groups.set(id,[]);
+      groups.get(id).push(r);
+    }
+    const query=journalSearch.value.toLowerCase().trim().replace(/\s/g,'');
+    journalBody.replaceChildren();
+    for(const group of groups.values()){
+      const r=group[0],info=group.find(x=>x.bytes!=null);
+      const label=r.club+(info?.amount?' · '+info.amount.toLocaleString('ru-RU')+(info.currency==='usd'?' $':' ₽'):'')+
+        (info?' · '+Math.ceil(info.bytes/1024)+' КБ':'');
+      const card=node('div','');card.style.cssText='padding:12px 0;border-bottom:1px solid #8885;overflow-wrap:anywhere';
+      card.append(node('strong',label),node('div','Бронь '+r.item+' · ID отправителя '+r.actor));
+      for(const row of group.slice().reverse()){
+        const time=new Date(row.at).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour12:false});
+        const delayed=row.when&&Math.abs(row.at-row.when)>5000?' (на устройстве '+new Date(row.when).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+')':'';
+        card.append(node('div',time+delayed+' · '+(row.when?'Приложение':'Сервер')+' · '+eventNames[row.code]+(row.status?' '+row.status:'')));
+      }
+      if(!group.some(x=>x.code==='saved'))card.append(node('small','В этом списке нет подтверждения сохранения.'));
+      if((card.textContent+' '+r.clubId).toLowerCase().replace(/\s/g,'').includes(query))journalBody.append(card);
+    }
+    if(!journalBody.childElementCount)journalBody.textContent='Записей не найдено.';
+  }
+  async function loadJournal(more=false){
+    const version=++journalVersion;
+    if(!more){journalRows=[];journalBody.textContent='Загрузка…';}
+    journalMore.disabled=true;
+    try{
+      const {rows}=await api({action:'receipt-journal',date:journalDay.value,offset:journalRows.length});
+      if(version!==journalVersion)return;
+      journalRows.push(...rows);paintJournal();
+      journalMore.hidden=rows.length<100||journalRows.length>=20000;
+    }catch(e){if(version===journalVersion)journalBody.textContent=e.message;}
+    finally{if(version===journalVersion)journalMore.disabled=false;}
+  }
+  const journalMore=button('Показать ещё',()=>loadJournal(true));
+  journalMore.hidden=true;
+  journal.append(node('small','Время МСК · поиск по загруженным записям'),journalDay,journalSearch,
+    button('Обновить',()=>loadJournal()),journalBody,journalMore);
+  journal.ontoggle=()=>{if(journal.open)loadJournal();else{journalVersion++;journalRows=[];journalBody.replaceChildren();}};
+  journalDay.onchange=()=>loadJournal();
+  journalSearch.oninput=paintJournal;
   const transferForm=node('form','');
   const fromClub=node('select',''),toClub=node('select',''),ledger=node('select',''),sum=node('input','');
   for(const field of [fromClub,toClub,sum])field.required=true;
@@ -2034,7 +2094,7 @@
     transferButton.hidden=true;transferBalances=null;
     headerBalance.replaceChildren();
     issuer.hidden=!data.directory;
-    clubList.hidden=weekly.hidden=manual.hidden=pendingConfirmations.hidden=broadcastPanel.hidden=!data.canInspectClubs;
+    clubList.hidden=weekly.hidden=journal.hidden=manual.hidden=pendingConfirmations.hidden=broadcastPanel.hidden=!data.canInspectClubs;
     if(data.canInspectClubs)void loadBroadcastStatus();
     if(data.canInspectClubs&&!confirmationAttempted)loadPendingConfirmations();
     if(!data.directory){
@@ -2544,7 +2604,7 @@
             if(x.canSendReceipt||x.canMarkPaid){
               const actions=node('div','');actions.className='booking-actions';
               if(x.canRecheck)actions.append(button('Попросить проверить ещё раз',()=>work({action:'recheck',item:x.id,clubId:requested,chatId}),'primary'));
-              actions.append(receiptControl(x.id,requested,chatId,x.canRecheck?'Отправить новый чек':'Отправить чек'));
+              actions.append(receiptControl(x.id,requested,chatId,x.canRecheck?'Отправить новый чек':'Отправить чек',x.amount,x.currency));
               if(x.canMarkPaid)actions.append(button('Отметить оплату без чека',()=>work({action:'paid',item:x.id,clubId:requested,chatId})));
               if(x.canExtend)actions.append(button('Продлить'+bookingDeadline(Number(x.expiresAt)+3600000),()=>work({action:'extend',item:x.id,clubId:requested,chatId})));
               const cancel=button('Отменить бронь',()=>work({action:'cancel',item:x.id,clubId:requested,chatId}));
@@ -2780,6 +2840,15 @@
       actions.append(download);
     }catch(e){if(dialog.open)content.textContent=e.message||'Не удалось открыть чек.';}
   }
+  const pendingReceiptEvents=[];
+  function reportReceiptEvent(event){
+    api(event).catch(e=>{
+      if(e.status&&e.status<500)return;
+      if(pendingReceiptEvents.length>=40)pendingReceiptEvents.shift();
+      pendingReceiptEvents.push(event);
+    });
+  }
+  window.addEventListener('online',()=>pendingReceiptEvents.splice(0).forEach(reportReceiptEvent));
   function renderReceiptFeedback(row,state){
     const hint=row.querySelector('[data-receipt-feedback]');
     if(!hint)return;
@@ -2792,7 +2861,7 @@
     if(send&&state?.pending)send.textContent='Отправка чека…';
     else if(send&&send.dataset.originalLabel)send.textContent=send.dataset.originalLabel;
   }
-  function receiptControl(item,clubId,chatId,caption){
+  function receiptControl(item,clubId,chatId,caption,amount,currency){
     const control=button(caption,()=>{
       const dialog=document.createElement('dialog');
       dialog.className='club-transfer-dialog';
@@ -2823,36 +2892,41 @@
       picker.value='';
       if(!file||receiptFeedback.get(item)?.pending)return;
       picker.closest('dialog')?.close();
+      const attempt=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
+      const log=(code,status)=>reportReceiptEvent({action:'receipt-attempt',item,clubId,attempt,code,status,when:Date.now(),bytes:file.size,amount,currency});
       if(file.size>2097152){
+        log('large');
         const size=(Math.ceil(file.size*100/1048576)/100).toLocaleString('ru-RU');
         update('Чек не отправлен: файл слишком большой ('+size+' МБ). Максимум — 2 МБ. Сожмите файл или нажмите «Отправить чек» и выберите файл меньшего размера.',false,true);
         return;
       }
-      if(!file.size){update('Выбран пустой файл. Выберите другой чек.');return;}
+      if(!file.size){log('empty');update('Выбран пустой файл. Выберите другой чек.');return;}
       const mime=file.type.toLowerCase();
       const extension=file.name.split('.').pop().toLowerCase();
       const receiptType=(!mime||mime==='application/octet-stream')
         ? ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',pdf:'application/pdf'})[extension] : mime;
       if(!['image/jpeg','image/png','application/pdf'].includes(receiptType)){
-        update('Выберите чек в формате JPG, PNG или PDF.');return;
+        log('format');update('Выберите чек в формате JPG, PNG или PDF.');return;
       }
-      if(busy){update('Дождитесь завершения текущего действия и выберите чек ещё раз.');return;}
+      if(busy){log('busy');update('Дождитесь завершения текущего действия и выберите чек ещё раз.');return;}
       busy=true;
+      let sending=false;
       try{
-        update('Подготавливаем файл…',true);
+        log('reading');update('Подготавливаем файл…',true);
         const receipt=await new Promise((resolve,reject)=>{
           const reader=new FileReader();
           reader.onload=()=>resolve(reader.result);
           reader.onerror=reader.onabort=()=>reject(Error('Не удалось прочитать файл. Выберите чек ещё раз.'));
           reader.readAsDataURL(file.slice(0,file.size,receiptType));
         });
-        update('Загружаем чек…',true);
+        sending=true;log('sending');update('Загружаем чек…',true);
         const controller=new AbortController();
         const timeout=setTimeout(()=>controller.abort(),45000);
-        try{await api({action:'paid',item,clubId,chatId,receipt},controller.signal);}
+        try{await api({action:'paid',item,clubId,chatId,receipt,attempt},controller.signal);}
         finally{clearTimeout(timeout);}
         update('Чек отправлен. Ждём подтверждения от получателя.',false,false,true);
       }catch(e){
+        log(!sending?'readError':e.status?'http':e.message?.startsWith('Время ожидания')?'timeout':e.message==='Нет связи с кабинетом.'?'network':'invalidResponse',e.status);
         update(e.message||'Не удалось подтвердить отправку. Обновите карточку.');
       }finally{
         busy=false;
